@@ -1,42 +1,35 @@
 import type { Metadata } from "next";
-import { Inter, Instrument_Serif } from "next/font/google";
-import { SiteLoader } from "../components/site-loader";
+import { IBM_Plex_Sans } from "next/font/google";
+import { company } from "../lib/company";
 import "./globals.css";
 
-const sans = Inter({
+const sans = IBM_Plex_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap"
 });
 
-const display = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap"
-});
+const description =
+  "JOB Future Oy tekee sähkölaitteistojen kuntotutkimuksia ja kaapelitutkauksia sekä myy LVI- ja sähkötarvikkeita, ilmalämpöpumppuja ja jäähdytyslaitteita.";
 
 export const metadata: Metadata = {
-  title: "Job Future Oy. Tekniset palvelut, konsultointi ja tarvikemyynti.",
-  description:
-    "Job Future Oy tarjoaa sähkö-, tele-, LVI- ja kylmätekniikkaan liittyviä palveluita, konsultointia ja tarvikemyyntiä tarjousten perusteella.",
-  metadataBase: new URL("https://jobfuture.fi"),
+  title: {
+    default: "JOB Future Oy – sähkö-, tele-, LVI- ja kylmätekniikan palvelut, Leppävirta",
+    template: "%s – JOB Future Oy"
+  },
+  description,
+  metadataBase: new URL(company.url),
+  alternates: { canonical: "/" },
   icons: {
-    icon: [
-      {
-        url: "/favicon-32x32.png",
-        sizes: "32x32",
-        type: "image/png"
-      }
-    ]
+    icon: [{ url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" }]
   },
   openGraph: {
-    title: "Job Future Oy",
-    description:
-      "Teknisiä palveluita, konsultointia ja tarvikemyyntiä. Leppävirta, Pohjois-Savo.",
+    title: company.name,
+    description,
+    url: "/",
     type: "website",
-    locale: "fi_FI"
+    locale: "fi_FI",
+    siteName: company.name
   }
 };
 
@@ -46,9 +39,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fi" className={`${sans.variable} ${display.variable}`}>
-      <body className="bg-canvas text-ink">
-        <SiteLoader />
+    <html lang="fi" className={sans.variable} data-scroll-behavior="smooth">
+      <body>
+        <a
+          href="#sisalto"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-brand"
+        >
+          Siirry sisältöön
+        </a>
         {children}
       </body>
     </html>

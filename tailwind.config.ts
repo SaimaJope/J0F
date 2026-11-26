@@ -9,50 +9,36 @@ const config: Config = {
   theme: {
     borderRadius: {
       none: "0",
-      sm: "2px",
-      DEFAULT: "2px",
-      md: "3px",
-      lg: "4px",
+      DEFAULT: "3px",
       full: "9999px"
     },
     extend: {
       colors: {
-        canvas: "#f6f2ea",
-        surface: "#fffdf8",
+        band: "#f2f5f5",
         ink: {
-          DEFAULT: "#101517",
-          muted: "#475255",
-          faint: "#748083",
-          inverse: "#f7f4ec"
+          DEFAULT: "#111a1c",
+          muted: "#465355",
+          faint: "#667274"
         },
-        rule: {
-          DEFAULT: "#ddd5c6",
-          muted: "#ebe5d8",
-          strong: "#223235"
+        line: {
+          DEFAULT: "#d6dddd",
+          strong: "#869294"
         },
-        accent: {
-          DEFAULT: "#176f7d",
-          ink: "#073941",
-          mist: "#e6f0ef",
-          soft: "#c9dedc",
-          warm: "#b4874c"
+        brand: {
+          DEFAULT: "#0f697c",
+          dark: "#0a4a56",
+          tint: "#e8f1f2"
         },
-        night: {
-          DEFAULT: "#071f24",
-          soft: "#0d3036",
-          muted: "#24474d"
+        danger: {
+          DEFAULT: "#a4281f",
+          tint: "#fbeeed"
         }
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "Georgia", "serif"]
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"]
       },
       maxWidth: {
-        page: "1280px"
-      },
-      letterSpacing: {
-        display: "0",
-        label: "0.14em"
+        page: "1120px"
       }
     }
   },

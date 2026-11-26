@@ -1,37 +1,43 @@
 import { NextResponse } from "next/server";
+import { company } from "../../../lib/company";
 
 export const runtime = "nodejs";
 
-type ContactPayload = {
-  name?: string;
-  email?: string;
-  phone?: string;
-  topic?: string;
-  message?: string;
-  callback?: boolean;
-};
-
-const contactRecipient = process.env.CONTACT_TO_EMAIL?.trim() || "info@jobfuture.fi";
+const contactRecipient = process.env.CONTACT_TO_EMAIL?.trim() || company.email;
+const fallback = `Soita numeroon ${company.phone} tai lähetä sähköpostia osoitteeseen ${company.email}.`;
 const resendApiKey = process.env.RESEND_API_KEY?.trim();
 const contactSender = process.env.CONTACT_FROM_EMAIL?.trim();
 
 export async function POST(request: Request) {
-  let body: ContactPayload;
+  let raw: unknown;
   try {
-    body = (await request.json()) as ContactPayload;
+    raw = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const name = body.name?.trim();
-  const message = body.message?.trim();
-  const email = body.email?.trim();
-  const phone = body.phone?.trim();
-  const topic = body.topic?.trim() || "Ei valittu";
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const body = raw as Record<string, unknown>;
+  const name = clean(body.name, 200);
+  const message = clean(body.message, 5000);
+  const email = clean(body.email, 200);
+  const phone = clean(body.phone, 50);
+  const topic = clean(body.topic, 100).replace(/\s+/g, " ") || "Ei valittu";
+  const callback = body.callback === true;
 
   if (!name || !message || (!email && !phone)) {
     return NextResponse.json(
       { error: "Nimi, viesti ja sähköposti tai puhelin vaaditaan." },
+      { status: 400 }
+    );
+  }
+
+  if (callback && !phone) {
+    return NextResponse.json(
+      { error: "Anna puhelinnumero, jotta voimme soittaa sinulle." },
       { status: 400 }
     );
   }
@@ -44,12 +50,12 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      { error: "Viestin lähetys ei ole vielä käytössä." },
+      { error: `Lomake ei ole juuri nyt käytössä. ${fallback}` },
       { status: 503 }
     );
   }
 
-  const callbackText = body.callback ? "Kyllä" : "Ei";
+  const callbackText = callback ? "Kyllä" : "Ei";
   const submittedAt = new Date().toLocaleString("fi-FI", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -57,7 +63,7 @@ export async function POST(request: Request) {
   });
 
   const text = [
-    "Uusi yhteydenotto Job Future-sivustolta",
+    "Uusi yhteydenotto JOB Future Oy:n verkkosivuilta",
     "",
     `Nimi: ${name}`,
     `Sähköposti: ${email || "-"}`,
@@ -75,7 +81,7 @@ export async function POST(request: Request) {
     headers: {
       Authorization: `Bearer ${resendApiKey}`,
       "Content-Type": "application/json",
-      "User-Agent": "Job Future contact form"
+      "User-Agent": "jobfuture-contact-form"
     },
     body: JSON.stringify({
       from: contactSender,
@@ -102,10 +108,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      {
-        error:
-          "Sähköpostipalvelu hylkäsi lähetyksen. Tarkista Resend API-avain ja lähettävä domain."
-      },
+      { error: `Viestin lähetys epäonnistui. ${fallback}` },
       { status: 502 }
     );
   }
@@ -140,15 +143,15 @@ function buildContactEmailHtml({
   ];
 
   return `
-    <div style="font-family:Arial,sans-serif;line-height:1.55;color:#101517">
-      <h1 style="font-size:20px;margin:0 0 18px">Uusi yhteydenotto Job Future-sivustolta</h1>
+    <div style="font-family:Arial,sans-serif;line-height:1.55;color:#111a1c">
+      <h1 style="font-size:20px;margin:0 0 18px">Uusi yhteydenotto JOB Future Oy:n verkkosivuilta</h1>
       <table style="border-collapse:collapse;margin-bottom:22px">
         <tbody>
           ${rows
             .map(
               ([label, value]) => `
                 <tr>
-                  <th style="text-align:left;padding:6px 18px 6px 0;color:#176f7d">${escapeHtml(label)}</th>
+                  <th style="text-align:left;padding:6px 18px 6px 0;color:#0f697c">${escapeHtml(label)}</th>
                   <td style="padding:6px 0">${escapeHtml(value)}</td>
                 </tr>
               `
@@ -157,11 +160,15 @@ function buildContactEmailHtml({
         </tbody>
       </table>
       <h2 style="font-size:15px;margin:0 0 8px">Viesti</h2>
-      <div style="white-space:pre-wrap;border-left:3px solid #176f7d;padding-left:14px">
+      <div style="white-space:pre-wrap;border-left:3px solid #0f697c;padding-left:14px">
         ${escapeHtml(message)}
       </div>
     </div>
   `;
+}
+
+function clean(value: unknown, maxLength: number) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
 function escapeHtml(value: string) {

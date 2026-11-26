@@ -1,60 +1,92 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { company } from "../lib/company";
+import { buttonPrimary } from "../lib/styles";
 
 type Status = "idle" | "sending" | "ok" | "error";
-
-// Keep the spinner on screen for a graceful minimum, so the experience
-// always feels deliberate even when the API responds instantly.
-const MIN_SENDING_MS = 1400;
-
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+type Invalid = "required" | "contact" | "phone" | null;
 
 const topics = [
-  { value: "kuntotutkimus", label: "Sähköjärjestelmien kuntotutkimus" },
+  { value: "kuntotutkimus", label: "Sähkölaitteiston kuntotutkimus" },
   { value: "kaapelitutkaus", label: "Kaapelitutkaus" },
   { value: "tarvikkeet", label: "LVI- tai sähkötarvikkeet" },
   { value: "lampopumppu", label: "Ilmalämpöpumppu tai jäähdytyslaite" },
   { value: "konsultointi", label: "Sähkö- tai telejärjestelmien konsultointi" },
-  { value: "korjaus-asennus", label: "Korjaus- tai asennuspalvelu" },
+  { value: "korjaus-asennus", label: "Korjaus- tai asennustyö" },
   { value: "suunnittelu", label: "Pienimuotoinen suunnittelu" },
   { value: "muu", label: "Muu" }
-];
+] as const;
+
+export type ContactTopic = (typeof topics)[number]["value"];
+
+const fallback = `Voit myös soittaa numeroon ${company.phone} tai lähettää sähköpostia osoitteeseen ${company.email}.`;
 
 const fieldClass =
-  "block w-full border border-rule-muted bg-canvas px-3.5 py-3 text-[15px] text-ink placeholder:text-ink-faint transition-colors focus:border-accent focus:bg-surface focus:outline-none";
+  "block min-h-12 w-full rounded border border-line-strong bg-white px-3 py-2.5 text-[16px] text-ink focus:border-brand focus:outline focus:outline-2 focus:outline-offset-0 focus:outline-brand";
 
-const labelClass = "block text-[11px] uppercase tracking-label text-accent-ink";
+const errorId = "contact-form-error";
 
-export function ContactForm() {
+export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<Invalid>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmationRef = useRef<HTMLHeadingElement>(null);
+  const wasSent = useRef(false);
+
+  // Keep keyboard and screen reader focus with the content that replaced the
+  // form, and return it to the first field when the form is opened again.
+  useEffect(() => {
+    if (status === "ok") {
+      wasSent.current = true;
+      confirmationRef.current?.focus();
+    } else if (status === "idle" && wasSent.current) {
+      wasSent.current = false;
+      field(formRef.current, "name")?.focus();
+    }
+  }, [status]);
+
+  function fail(message: string, reason: Invalid, focusName?: string) {
+    setStatus("error");
+    setError(message);
+    setInvalid(reason);
+    if (focusName) field(formRef.current, focusName)?.focus();
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
+    if (status === "sending") return;
 
+    const form = event.currentTarget;
     const formData = new FormData(form);
+    const topicValue = String(formData.get("topic") ?? "");
+
     const payload = {
       name: String(formData.get("name") ?? "").trim(),
       email: String(formData.get("email") ?? "").trim(),
       phone: String(formData.get("phone") ?? "").trim(),
-      topic: String(formData.get("topic") ?? "").trim(),
+      topic: topics.find((topic) => topic.value === topicValue)?.label ?? "",
       message: String(formData.get("message") ?? "").trim(),
       callback: formData.get("callback") === "on"
     };
 
-    if (!payload.name || !payload.message || (!payload.email && !payload.phone)) {
-      setStatus("error");
-      setError("Anna nimi, viesti ja vähintään sähköposti tai puhelin.");
+    if (!payload.name || !payload.message) {
+      fail("Anna nimi ja viesti.", "required", payload.name ? "message" : "name");
+      return;
+    }
+    if (!payload.email && !payload.phone) {
+      fail("Anna sähköposti tai puhelinnumero, jotta voimme vastata.", "contact", "email");
+      return;
+    }
+    if (payload.callback && !payload.phone) {
+      fail("Anna puhelinnumero, jotta voimme soittaa sinulle.", "phone", "phone");
       return;
     }
 
     setStatus("sending");
     setError(null);
-    const startedAt = Date.now();
+    setInvalid(null);
 
     try {
       const response = await fetch("/api/contact", {
@@ -62,195 +94,159 @@ export function ContactForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+
       if (!response.ok) {
         const result = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
-
-        throw new Error(result?.error || "Lähetys epäonnistui.");
+        fail(result?.error ?? `Viestin lähetys epäonnistui. ${fallback}`, null);
+        return;
       }
 
-      // Hold the spinner for a graceful minimum before the confirmation.
-      const elapsed = Date.now() - startedAt;
-      if (elapsed < MIN_SENDING_MS) {
-        await wait(MIN_SENDING_MS - elapsed);
-      }
-
-      setStatus("ok");
       form.reset();
-    } catch (err) {
-      const elapsed = Date.now() - startedAt;
-      if (elapsed < MIN_SENDING_MS) {
-        await wait(MIN_SENDING_MS - elapsed);
-      }
-      setStatus("error");
-      setError(err instanceof Error ? err.message : "Tuntematon virhe.");
+      setStatus("ok");
+    } catch {
+      fail(
+        `Viestin lähetys epäonnistui. Tarkista verkkoyhteys ja yritä uudelleen. ${fallback}`,
+        null
+      );
     }
   }
 
   if (status === "ok") {
     return (
-      <div className="border border-accent-soft bg-accent-mist p-6 sm:p-8">
-        <p className="text-[11px] uppercase tracking-label text-accent-ink">
-          Vastaanotettu
-        </p>
-        <h3 className="mt-4 font-display text-[32px] leading-tight tracking-display text-ink">
-          Kiitos yhteydenotosta.
+      <div role="status">
+        <h3 ref={confirmationRef} tabIndex={-1} className="text-[22px] focus:outline-none">
+          Kiitos, viesti on lähetetty.
         </h3>
-        <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-ink-muted">
-          Olemme sinuun yhteydessä mahdollisimman pian, yleensä saman
-          arkipäivän aikana.
-        </p>
+        <p className="mt-2 text-ink-muted">Otamme sinuun yhteyttä.</p>
         <button
           type="button"
           onClick={() => setStatus("idle")}
-          className="group mt-8 inline-flex items-center gap-3 border-b border-accent-ink py-1 text-[14px] font-semibold text-accent-ink transition hover:gap-4"
+          className="mt-5 font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:text-brand-dark"
         >
-          Lähetä uusi viesti
-          <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
-            →
-          </span>
+          Lähetä toinen viesti
         </button>
       </div>
     );
   }
 
-  return (
-    <>
-      {status === "sending" && <SendingOverlay />}
-      <form onSubmit={handleSubmit} className="space-y-8">
-      <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
-        <Field label="Nimi" required>
-          <input
-            name="name"
-            type="text"
-            required
-            autoComplete="name"
-            placeholder="Etunimi Sukunimi"
-            className={fieldClass}
-          />
-        </Field>
-        <Field label="Aihe">
-          <select name="topic" defaultValue="" className={`${fieldClass} appearance-none`}>
-            <option value="" className="text-ink-faint">
-              Valitse aihe
-            </option>
-            {topics.map((topic) => (
-              <option key={topic.value} value={topic.value}>
-                {topic.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Sähköposti">
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="nimi@osoite.fi"
-            className={fieldClass}
-          />
-        </Field>
-        <Field label="Puhelin">
-          <input
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="044 000 0000"
-            className={fieldClass}
-          />
-        </Field>
-      </div>
+  const contactInvalid = invalid === "contact";
+  const phoneInvalid = invalid === "contact" || invalid === "phone";
 
-      <Field label="Viesti" required>
-        <textarea
-          name="message"
+  return (
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-5">
+      <Field label="Nimi" required>
+        <input
+          name="name"
+          type="text"
           required
-          rows={5}
-          placeholder="Kerro lyhyesti kohteesta ja aikataulusta."
-          className={`${fieldClass} resize-none`}
+          autoComplete="name"
+          aria-invalid={invalid === "required" || undefined}
+          aria-describedby={invalid === "required" ? errorId : undefined}
+          className={fieldClass}
         />
       </Field>
 
-      <label className="flex items-center gap-3 text-[14px] text-ink-muted">
-        <input
-          name="callback"
-          type="checkbox"
-          className="h-4 w-4 border-rule accent-accent focus:ring-0"
-        />
-        Soittakaa minulle takaisin.
-      </label>
+      <Field label="Aihe">
+        <select name="topic" defaultValue={defaultTopic ?? ""} className={fieldClass}>
+          <option value="">Valitse aihe</option>
+          {topics.map((topic) => (
+            <option key={topic.value} value={topic.value}>
+              {topic.label}
+            </option>
+          ))}
+        </select>
+      </Field>
 
-      <p className="text-[12px] text-ink-faint">
-        Anna vähintään sähköposti tai puhelin, jotta voimme vastata.
-      </p>
+      <fieldset>
+        <legend className="text-[15px] text-ink-muted">
+          Anna sähköposti tai puhelinnumero, jotta voimme vastata.
+        </legend>
+        <div className="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Field label="Sähköposti">
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              aria-invalid={contactInvalid || undefined}
+              aria-describedby={contactInvalid ? errorId : undefined}
+              className={fieldClass}
+            />
+          </Field>
+          <Field label="Puhelin">
+            <input
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              aria-invalid={phoneInvalid || undefined}
+              aria-describedby={phoneInvalid ? errorId : undefined}
+              className={fieldClass}
+            />
+          </Field>
+        </div>
+      </fieldset>
+
+      <Field label="Viesti" required hint="Kerro lyhyesti kohteesta ja siitä, mitä tarvitset.">
+        <textarea
+          name="message"
+          required
+          rows={6}
+          aria-invalid={invalid === "required" || undefined}
+          aria-describedby={invalid === "required" ? errorId : undefined}
+          className={fieldClass}
+        />
+      </Field>
+
+      <label className="flex items-center gap-3 text-[16px]">
+        <input name="callback" type="checkbox" className="h-[18px] w-[18px] accent-brand" />
+        Toivon, että minulle soitetaan.
+      </label>
 
       {status === "error" && error && (
         <p
+          id={errorId}
           role="alert"
-          className="border-l-2 border-accent bg-accent-mist px-4 py-3 text-[13px] text-ink"
+          className="rounded border border-danger bg-danger-tint px-4 py-3 text-[16px] text-danger"
         >
           {error}
         </p>
       )}
 
-      <div className="flex flex-col gap-4 border-t border-rule-muted pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="submit"
-          disabled={status === "sending"}
-          className="group inline-flex w-full items-center justify-center gap-3 border border-accent bg-accent px-8 py-4 text-[15px] font-semibold text-white shadow-[0_14px_30px_rgba(23,111,125,0.18)] transition hover:border-accent-ink hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-        >
-          {status === "sending" ? "Lähetetään." : "Lähetä viesti"}
-          <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
-            →
-          </span>
-        </button>
-        <span className="text-[12px] text-ink-faint sm:max-w-[24ch] sm:text-right">
-          Vastaamme yleensä saman arkipäivän aikana.
-        </span>
-      </div>
-      </form>
-    </>
+      <button
+        type="submit"
+        aria-disabled={status === "sending"}
+        className={`${buttonPrimary} w-full sm:w-auto`}
+      >
+        {status === "sending" ? "Lähetetään…" : "Lähetä viesti"}
+      </button>
+    </form>
   );
 }
 
-function SendingOverlay() {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label="Lähetetään viestiä"
-      className="animate-overlay-in fixed inset-0 z-[70] flex items-center justify-center bg-night/90 px-6 backdrop-blur-sm"
-    >
-      <div className="flex flex-col items-center gap-6">
-        <span
-          aria-hidden
-          className="h-12 w-12 animate-spin rounded-full border-2 border-white/15 border-t-accent-soft"
-        />
-        <p className="text-[11px] uppercase tracking-label text-white/60">
-          Lähetetään
-        </p>
-      </div>
-    </div>
-  );
+function field(form: HTMLFormElement | null, name: string) {
+  return form?.elements.namedItem(name) as HTMLElement | null;
 }
 
 function Field({
   label,
   required,
+  hint,
   children
 }: {
   label: string;
   required?: boolean;
+  hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
-      <span className={labelClass}>
+      <span className="block text-[15px] font-medium text-ink">
         {label}
-        {required && <span aria-hidden className="ml-1 text-ink">*</span>}
+        {required && <span className="font-normal text-ink-muted"> (pakollinen)</span>}
       </span>
-      <div className="mt-2">{children}</div>
+      {hint && <span className="mt-0.5 block text-[15px] text-ink-muted">{hint}</span>}
+      <span className="mt-1.5 block">{children}</span>
     </label>
   );
 }
