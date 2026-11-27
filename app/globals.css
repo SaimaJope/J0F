@@ -265,28 +265,27 @@ html[data-scrolled] .site-header {
 }
 
 .ink-backdrop--contact {
-  background:
-    radial-gradient(ellipse 36% 46% at 30% 88%, rgba(15, 105, 124, 0.32), rgba(15, 105, 124, 0) 72%),
-    radial-gradient(ellipse 14% 38% at 54% 22%, rgba(127, 200, 214, 0.06), rgba(127, 200, 214, 0) 70%);
+  background: radial-gradient(ellipse 36% 46% at 28% 74%, rgba(15, 105, 124, 0.32), rgba(15, 105, 124, 0) 72%);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 64px, #000 calc(100% - 96px), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 64px, #000 calc(100% - 96px), transparent);
 }
 
 @media (max-width: 899px) {
   .ink-backdrop {
-    background: radial-gradient(ellipse 70% 30% at 92% 10%, rgba(15, 105, 124, 0.34), rgba(15, 105, 124, 0) 72%);
+    background: radial-gradient(ellipse 60% 34% at 100% 30%, rgba(15, 105, 124, 0.32), rgba(15, 105, 124, 0) 72%);
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 72px);
     mask-image: linear-gradient(to bottom, transparent, #000 72px);
   }
 
   .ink-backdrop--contact {
-    background: radial-gradient(ellipse 70% 18% at 94% 6%, rgba(15, 105, 124, 0.3), rgba(15, 105, 124, 0) 72%);
+    background: radial-gradient(ellipse 60% 20% at 100% 18%, rgba(15, 105, 124, 0.3), rgba(15, 105, 124, 0) 72%);
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 60px), transparent);
     mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 60px), transparent);
   }
 }
 
-/* The field: two canvases (strands, lights), quiet behind the text. */
+/* The field: two canvases (strands, lights), quiet behind the text; or, on
+   the page's own thread, one still image of them. */
 .ink-backdrop__field {
   position: absolute;
   inset: 0;
@@ -298,7 +297,8 @@ html[data-scrolled] .site-header {
   opacity: 1;
 }
 
-.ink-backdrop__field canvas {
+.ink-backdrop__field canvas,
+.ink-backdrop__field img {
   position: absolute;
   inset: 0;
   width: 100%;

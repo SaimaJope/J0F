@@ -23,7 +23,9 @@ import {
 // - It stops when the section is off screen or the tab is hidden.
 // - Behind text and form fields it is faded with a soft mask built from the
 //   text's own line boxes, so it lives in the empty space.
-// - With reduced motion it draws one still frame.
+// - With reduced motion it draws one still frame, and so does the fallback
+//   on the page's own thread (no OffscreenCanvas, or the worker failed), so
+//   the field never competes with the page for its main thread.
 
 export function InkBackdrop({ layout = "hero" }: { layout?: InkFieldLayout }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -84,6 +86,8 @@ function runBackdrop(
   let startTimer = 0;
   let idleHandle = 0;
   let resizeTimer = 0;
+  let settleTimer = 0;
+  let moveTimer = 0;
 
   const mask = document.createElement("canvas");
 
@@ -102,6 +106,57 @@ function runBackdrop(
     if (event.type === "ready" && !disposed) host.setAttribute("data-ready", "");
   };
 
+  // On this thread the field is a still frame, shown as an image: two
+  // full-size canvases on the page's own thread cost noticeably on every
+  // repaint (pointer moves, scrolling) in some browsers, an image does not.
+  let still: HTMLImageElement | null = null;
+  let stillUrl = "";
+  let stillVersion = 0;
+  const showStill = () => {
+    const [lines, lights] = canvases;
+    if (!lines || !lights || !lines.width || !lines.height) return;
+    const version = ++stillVersion;
+    const merged = document.createElement("canvas");
+    merged.width = lines.width;
+    merged.height = lines.height;
+    const g = merged.getContext("2d");
+    if (!g) return;
+    g.drawImage(lines, 0, 0);
+    g.globalCompositeOperation = "lighter";
+    g.drawImage(lights, 0, 0, merged.width, merged.height);
+    merged.toBlob((blob) => {
+      merged.width = 0;
+      merged.height = 0;
+      if (!blob || disposed || version !== stillVersion) return;
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.alt = "";
+      img.src = url;
+      img.decode().then(
+        () => {
+          if (disposed || version !== stillVersion) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          still?.remove();
+          if (stillUrl) URL.revokeObjectURL(stillUrl);
+          still = img;
+          stillUrl = url;
+          field.append(img);
+          for (const c of canvases) c.style.display = "none";
+        },
+        () => URL.revokeObjectURL(url)
+      );
+    });
+  };
+  const dropStill = () => {
+    stillVersion++;
+    still?.remove();
+    still = null;
+    if (stillUrl) URL.revokeObjectURL(stillUrl);
+    stillUrl = "";
+  };
+
   const freshCanvases = () => {
     for (const c of canvases) c.remove();
     canvases = [document.createElement("canvas"), document.createElement("canvas")];
@@ -115,7 +170,7 @@ function runBackdrop(
     const [lines, lights] = freshCanvases();
     const timers = new Set<number>();
     const inner = createInkField(
-      onEvent,
+      (event) => (event.type === "still" ? showStill() : onEvent(event)),
       {
         request: (callback) => requestAnimationFrame(callback),
         cancel: (handle) => cancelAnimationFrame(handle)
@@ -174,7 +229,7 @@ function runBackdrop(
       worker.terminate();
       if (disposed || fallback) return;
       fallback = localEngine();
-      if (init?.type === "init") fallback.send({ ...init, lowPower: true });
+      if (init?.type === "init") fallback.send({ ...init, lowPower: true, reduced: true });
       for (const message of [lastResize, lastRun]) if (message) fallback.send(message);
       fallback.setMask(mask);
     };
@@ -303,18 +358,49 @@ function runBackdrop(
       lines: canvases[0],
       lights: canvases[1],
       ...size,
-      // On this thread, the lighter version: 30 fps and fewer strands.
-      lowPower: lowPower || !worker,
-      reduced
+      lowPower,
+      // On this thread, one still frame: no loop on the page's own thread.
+      reduced: reduced || !worker
     });
-    buildMask();
     setRunning();
+    // The mask follows the text's line boxes, so it waits for the heading's
+    // entrance (and any reveal) to finish moving them.
+    whenSettled().then(() => {
+      if (!disposed) buildMask();
+    });
   };
 
-  // After the first paint and the heading's entrance (900ms), when idle.
+  // Resolves once the section's running entrance animations and
+  // transitions have finished (at most 3s).
+  const whenSettled = () => {
+    const moving =
+      typeof section.getAnimations === "function"
+        ? section
+            .getAnimations({ subtree: true })
+            .filter((a) => a.playState === "running")
+            .filter((a) => {
+              const end = a.effect?.getComputedTiming().endTime;
+              return typeof end === "number" && Number.isFinite(end);
+            })
+        : [];
+    if (!moving.length) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      settleTimer = window.setTimeout(resolve, 3000);
+      Promise.all(moving.map((a) => a.finished.catch(() => undefined))).then(() => {
+        window.clearTimeout(settleTimer);
+        resolve();
+      });
+    });
+  };
+
+  // After the first paint (at least 900ms into the page's load, and 300ms
+  // after this section mounted, which matters after a client-side
+  // navigation), when idle.
+  const mountedAt = performance.now();
   const scheduleStart = () => {
     if (scheduled) return;
     scheduled = true;
+    const delay = Math.max(0, 900 - performance.now(), mountedAt + 300 - performance.now());
     startTimer = window.setTimeout(() => {
       startTimer = 0;
       if (typeof window.requestIdleCallback === "function") {
@@ -322,7 +408,7 @@ function runBackdrop(
       } else {
         begin();
       }
-    }, Math.max(0, 900 - performance.now()));
+    }, delay);
   };
 
   const onResize = () => {
@@ -336,6 +422,17 @@ function runBackdrop(
       buildMask();
       if (changed) engine?.send({ type: "resize", ...size });
     }, 200);
+  };
+
+  // Content that moves into place later (a scroll reveal, an entrance that
+  // ran before the field) moves its line boxes: rebuild the mask after it.
+  const onMoved = (event: AnimationEvent | TransitionEvent) => {
+    if (host.contains(event.target as Node)) return;
+    if ("propertyName" in event && !/transform|translate|opacity/.test(event.propertyName)) return;
+    window.clearTimeout(moveTimer);
+    moveTimer = window.setTimeout(() => {
+      if (started && !disposed) buildMask();
+    }, 150);
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -368,6 +465,8 @@ function runBackdrop(
   // Web fonts move the line boxes the mask follows.
   document.fonts?.ready.then(onResize);
 
+  section.addEventListener("animationend", onMoved, { passive: true });
+  section.addEventListener("transitionend", onMoved, { passive: true });
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   document.addEventListener("pointerout", onPointerOut, { passive: true });
   document.addEventListener("visibilitychange", setRunning);
@@ -378,6 +477,10 @@ function runBackdrop(
     ro.disconnect();
     window.clearTimeout(startTimer);
     window.clearTimeout(resizeTimer);
+    window.clearTimeout(settleTimer);
+    window.clearTimeout(moveTimer);
+    section.removeEventListener("animationend", onMoved);
+    section.removeEventListener("transitionend", onMoved);
     if (idleHandle) window.cancelIdleCallback?.(idleHandle);
     window.removeEventListener("pointermove", onPointerMove);
     document.removeEventListener("pointerout", onPointerOut);
@@ -386,6 +489,7 @@ function runBackdrop(
     engine = null;
     for (const c of canvases) c.remove();
     canvases = [];
+    dropStill();
     host.removeAttribute("data-ready");
     mask.width = 0;
     mask.height = 0;

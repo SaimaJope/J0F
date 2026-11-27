@@ -42,7 +42,9 @@ export type FieldMessage =
   | { type: "mask"; mask: ImageBitmap | HTMLCanvasElement }
   | { type: "dispose" };
 
-export type FieldEvent = { type: "ready" };
+// ready: the first frame with its mask is drawn. still: a still frame
+// (reduced motion) has been drawn and will not change until the next one.
+export type FieldEvent = { type: "ready" } | { type: "still" };
 
 export type FieldScheduler = {
   request: (callback: (now: number) => void) => number;
@@ -66,6 +68,12 @@ type Scene = {
   charges: ChargeSpec[];
   // Seed lines per unit of positive charge.
   density: number;
+  // Narrow scenes place charges against the first screen of the section
+  // (about a phone's height) rather than the whole of a long section.
+  firstScreen?: boolean;
+  // Strand opacity multiplier: phones show the field in narrow gaps beside
+  // the text, so their strands are a little stronger.
+  gain?: number;
 };
 
 // Wide screens (landscape sections) and narrow ones (phones, portrait).
@@ -82,34 +90,46 @@ const scenes: Record<InkFieldLayout, { wide: Scene; narrow: Scene }> = {
       ],
       density: 50
     },
+    // Phones: every charge just beyond the right edge, so the screen shows
+    // the sweeping loops between them rather than the bright centre of a
+    // charge. A source level with the heading and a weaker one low in the
+    // open space beside the contact block both loop into a sink between
+    // them; a sink above the top draws a few long strands over the top.
     narrow: {
       charges: [
-        { x: 0.84, y: 0.11, ax: 0.04, ay: 0.02, fx: 1 / 97, fy: 1 / 71, phase: 0.4, q: 1 },
-        { x: 1.08, y: 0.3, ax: 0.03, ay: 0.04, fx: 1 / 113, fy: 1 / 89, phase: 4.2, q: -0.8 },
-        { x: 0.4, y: -0.05, ax: 0.08, ay: 0.02, fx: 1 / 131, fy: 1 / 101, phase: 1.3, q: -0.35 }
+        { x: 1.04, y: 0.1, ax: 0.012, ay: 0.02, fx: 1 / 97, fy: 1 / 71, phase: 0.4, q: 1 },
+        { x: 1.1, y: 0.58, ax: 0.02, ay: 0.04, fx: 1 / 113, fy: 1 / 89, phase: 4.2, q: -1 },
+        { x: 1.04, y: 0.9, ax: 0.015, ay: 0.03, fx: 1 / 89, fy: 1 / 103, phase: 2.6, q: 0.55 },
+        { x: 0.45, y: -0.1, ax: 0.08, ay: 0.02, fx: 1 / 131, fy: 1 / 101, phase: 1.3, q: -0.3 }
       ],
-      density: 30
+      density: 34,
+      firstScreen: true,
+      gain: 1.5
     }
   },
   contact: {
-    // A dipole in the empty space under the contact details, a sink in the
-    // gutter between text and form that draws long arcs up from it, and a
-    // source beyond the right edge.
+    // A source in the open space under the contact details, close enough
+    // to the top to be seen as the section arrives. Its strands sweep up
+    // through the gutter to a sink above the top and out to one beyond the
+    // left edge; no charge sits beside the form. A weaker source beyond the
+    // right edge bends the arcs.
     wide: {
       charges: [
-        { x: 0.35, y: 0.86, ax: 0.04, ay: 0.03, fx: 1 / 97, fy: 1 / 79, phase: 0.9, q: 1 },
-        { x: 0.12, y: 0.75, ax: 0.03, ay: 0.04, fx: 1 / 121, fy: 1 / 83, phase: 5.0, q: -0.8 },
-        { x: 0.535, y: 0.26, ax: 0.01, ay: 0.05, fx: 1 / 89, fy: 1 / 107, phase: 3.1, q: -0.45 },
-        { x: 1.07, y: 0.42, ax: 0.02, ay: 0.08, fx: 1 / 103, fy: 1 / 127, phase: 2.2, q: 0.6 }
+        { x: 0.28, y: 0.7, ax: 0.035, ay: 0.03, fx: 1 / 97, fy: 1 / 79, phase: 0.9, q: 1 },
+        { x: -0.06, y: 0.86, ax: 0.02, ay: 0.05, fx: 1 / 121, fy: 1 / 83, phase: 5.0, q: -0.7 },
+        { x: 0.55, y: -0.16, ax: 0.04, ay: 0.03, fx: 1 / 89, fy: 1 / 107, phase: 3.1, q: -0.6 },
+        { x: 1.07, y: 0.42, ax: 0.02, ay: 0.08, fx: 1 / 103, fy: 1 / 127, phase: 2.2, q: 0.45 }
       ],
       density: 46
     },
     narrow: {
       charges: [
-        { x: 0.86, y: 0.05, ax: 0.04, ay: 0.015, fx: 1 / 97, fy: 1 / 79, phase: 0.9, q: 1 },
-        { x: 1.1, y: 0.2, ax: 0.03, ay: 0.03, fx: 1 / 121, fy: 1 / 83, phase: 5.0, q: -0.9 }
+        { x: 1.07, y: 0.12, ax: 0.015, ay: 0.02, fx: 1 / 97, fy: 1 / 79, phase: 0.9, q: 1 },
+        { x: 1.1, y: 0.6, ax: 0.02, ay: 0.03, fx: 1 / 121, fy: 1 / 83, phase: 5.0, q: -0.9 }
       ],
-      density: 26
+      density: 30,
+      firstScreen: true,
+      gain: 1.5
     }
   }
 };
@@ -117,8 +137,14 @@ const scenes: Record<InkFieldLayout, { wide: Scene; narrow: Scene }> = {
 // Resampled points per line, chunks per line for varying the opacity, and
 // opacity levels the chunks are batched into.
 const POINTS = 120;
-const CHUNKS = 24;
+const CHUNKS = 40;
 const BUCKETS = 10;
+// A strand is shown only in runs at least this long (px): the mask would
+// otherwise leave short, crisp pieces of long strands between text blocks,
+// which read as stray scratches rather than field.
+const MIN_RUN = 220;
+// Opacity below which a strand chunk is not drawn.
+const MIN_ALPHA = 0.1;
 // Brightest stroke opacity (brand-light over ink-900).
 const LINE_ALPHA = 0.8;
 // The scene starts from this moment of its slow cycle, a balanced frame.
@@ -168,6 +194,7 @@ export function createInkField(
   let lineCharge = new Int16Array(0); // seed charge per line
   let lineAngle = new Float32Array(0); // seed angle per line
   let lineBase = new Float32Array(0); // individual opacity per line
+  let chunkAlpha = new Float32Array(0); // lines * CHUNKS, last drawn opacity
   let snapA = makeSnapshot(0, 0);
   let snapB = makeSnapshot(0, 0);
   let snapC = makeSnapshot(0, 0);
@@ -241,7 +268,10 @@ export function createInkField(
       lights.width = Math.round(W * lightRatio);
       lights.height = Math.round(H * lightRatio);
     }
-    scene = W / H > 1.15 && W >= 900 ? scenes[layout].wide : scenes[layout].narrow;
+    // Wide from the two-column layout up (lg, 1024px), or any landscape
+    // section from 900px.
+    scene =
+      W >= 1000 || (W / H > 1.15 && W >= 900) ? scenes[layout].wide : scenes[layout].narrow;
     nCharges = scene.charges.length;
     cx = new Float64Array(nCharges + 1);
     cy = new Float64Array(nCharges + 1);
@@ -272,6 +302,7 @@ export function createInkField(
       // engraving; the rest vary gently.
       lineBase[i] = i % 5 === 0 ? 1 : 0.42 + seeded() * 0.38;
     }
+    chunkAlpha = new Float32Array(nLines * CHUNKS);
     snapA = makeSnapshot(nLines, nCharges);
     snapB = makeSnapshot(nLines, nCharges);
     snapC = makeSnapshot(nLines, nCharges);
@@ -298,10 +329,11 @@ export function createInkField(
   function placeCharges(time: number, out: Float32Array) {
     const { charges } = scene;
     const tau = Math.PI * 2;
+    const refH = scene.firstScreen ? Math.min(H, W * 2.2) : H;
     for (let k = 0; k < nCharges; k++) {
       const c = charges[k];
       cx[k] = (c.x + c.ax * Math.sin(tau * c.fx * time + c.phase)) * W;
-      cy[k] = (c.y + c.ay * Math.sin(tau * c.fy * time + c.phase * 1.7)) * H;
+      cy[k] = (c.y + c.ay * Math.sin(tau * c.fy * time + c.phase * 1.7)) * refH;
       // Strength breathes a little.
       cq[k] = c.q * (1 + 0.08 * Math.sin(tau * c.fx * 0.7 * time + c.phase * 2.3));
       csoft[k] = 9;
@@ -479,12 +511,17 @@ export function createInkField(
     // is strong, never quite gone.
     for (let b = 0; b < BUCKETS; b++) paths[b] = new Path2D();
     const per = (POINTS - 1) / CHUNKS;
-    const { pts, inten, weight } = cur;
+    const { pts, inten, weight, len } = cur;
+    const gain = scene.gain ?? 1;
     for (let l = 0; l < nLines; l++) {
-      const w = weight[l] * lineBase[l];
-      if (w < 0.02) continue;
+      const w = weight[l] * lineBase[l] * gain;
       const base = l * POINTS;
+      const row = l * CHUNKS;
       for (let c = 0; c < CHUNKS; c++) {
+        if (w < 0.02) {
+          chunkAlpha[row + c] = 0;
+          continue;
+        }
         const i0 = Math.round(c * per);
         const i1 = Math.round((c + 1) * per);
         const e = (inten[base + i0] + inten[base + i1]) * 0.5;
@@ -498,8 +535,39 @@ export function createInkField(
           maskAt(pts[am], pts[am + 1]),
           maskAt(pts[a1], pts[a1 + 1])
         );
-        const alpha = w * (0.22 + 0.78 * e * e) * quiet;
-        if (alpha < 0.1) continue;
+        const alpha = Math.min(1, w * (0.22 + 0.78 * e * e)) * quiet;
+        chunkAlpha[row + c] = alpha < MIN_ALPHA ? 0 : alpha;
+      }
+      // Drop short runs between quiet stretches (a strand that is visible
+      // from end to end stays, however short).
+      const chunkLength = len[l] / CHUNKS;
+      let c = 0;
+      while (c < CHUNKS) {
+        if (!chunkAlpha[row + c]) {
+          c++;
+          continue;
+        }
+        let end = c;
+        while (end < CHUNKS && chunkAlpha[row + end]) end++;
+        const whole = c === 0 && end === CHUNKS;
+        if (!whole && (end - c) * chunkLength < MIN_RUN) {
+          for (let k = c; k < end; k++) chunkAlpha[row + k] = 0;
+        } else {
+          // Where the mask cuts a strand, its last chunks taper off rather
+          // than stop crisply.
+          for (let k = 0; k < 3; k++) {
+            const f = 0.3 + 0.25 * k;
+            if (c > 0 && c + k < end) chunkAlpha[row + c + k] *= f;
+            if (end < CHUNKS && end - 1 - k >= c) chunkAlpha[row + end - 1 - k] *= f;
+          }
+        }
+        c = end;
+      }
+      for (let c = 0; c < CHUNKS; c++) {
+        const alpha = chunkAlpha[row + c];
+        if (!alpha) continue;
+        const i0 = Math.round(c * per);
+        const i1 = Math.round((c + 1) * per);
         const p = paths[Math.min(BUCKETS - 1, Math.floor(alpha * BUCKETS))];
         p.moveTo(pts[(base + i0) * 2], pts[(base + i0) * 2 + 1]);
         for (let i = i0 + 1; i <= i1; i++) p.lineTo(pts[(base + i) * 2], pts[(base + i) * 2 + 1]);
@@ -564,6 +632,15 @@ export function createInkField(
     const data = g.getImageData(0, 0, w, h).data;
     const grid = new Float32Array(w * h);
     for (let i = 0; i < grid.length; i++) grid[i] = data[i * 4 + 3] / 255;
+    // A wide feather (about 64 CSS px on desktop, narrower on phones, where
+    // the text spans nearly the whole width) so a strand dims gradually
+    // along its length as it nears text. Taking the lower of the sharp and
+    // the blurred mask keeps it at least as quiet behind the text itself as
+    // the sharp cut-outs.
+    const feather = Math.min(32, Math.max(8, W * 0.022));
+    const radius = Math.max(1, Math.round((w / Math.max(1, W)) * feather));
+    const soft = boxBlur(boxBlur(grid, w, h, radius), w, h, radius);
+    for (let i = 0; i < grid.length; i++) if (soft[i] < grid[i]) grid[i] = soft[i];
     mask = grid;
     maskW = w;
     maskH = h;
@@ -613,7 +690,9 @@ export function createInkField(
       const fade = Math.sin(Math.PI * Math.min(1, p.age)) * Math.min(1, (1 - p.s) * 12);
       // Lights are the brightest marks, so they go quieter behind text
       // than the strands do.
-      const quiet = maskAt(head.x, head.y);
+      // and not at all where the strand itself is not drawn.
+      const shown = chunkAlpha[p.line * CHUNKS + Math.min(CHUNKS - 1, Math.floor(p.s * CHUNKS))];
+      const quiet = shown ? maskAt(head.x, head.y) : 0;
       const a = fade * cur.weight[p.line] * quiet * quiet;
       if (a < 0.02) continue;
       const level = Math.min(2, Math.floor(a * 3)) * 3;
@@ -737,6 +816,7 @@ export function createInkField(
       drawFirst(performance.now());
       drawn = true;
       announce();
+      if (reduced) emit({ type: "still" });
       setRunning();
     };
     slice();
@@ -785,6 +865,7 @@ export function createInkField(
           drawLights(0, true);
         }
         announce();
+        if (drawn && reduced) emit({ type: "still" });
         break;
       case "run":
         wantRun = message.running;
@@ -828,6 +909,31 @@ function makeGlowSprite(): Surface {
     g.fillRect(0, 0, size, size);
   }
   return c;
+}
+
+// Separable box blur of a w x h grid (running sums, clamped at the edges).
+function boxBlur(src: Float32Array, w: number, h: number, r: number) {
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  const span = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let sum = 0;
+    for (let k = -r; k <= r; k++) sum += src[row + Math.min(w - 1, Math.max(0, k))];
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = sum / span;
+      sum += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let k = -r; k <= r; k++) sum += tmp[Math.min(h - 1, Math.max(0, k)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = sum / span;
+      sum += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
 }
 
 function mulberry32(seed: number) {
