@@ -3,7 +3,7 @@ import { company } from "../lib/company";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/" },
+    rules: { userAgent: "*", allow: "/", disallow: ["/tilastot", "/api/"] },
     sitemap: `${company.url}/sitemap.xml`
   };
 }

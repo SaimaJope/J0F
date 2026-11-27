@@ -55,6 +55,26 @@ The contact form sends messages through the Resend Email API from the server-sid
 
 The sending domain must be verified in Resend before production delivery works.
 
+## Kävijätilastot
+
+The site counts its own visitors and shows them at `/tilastot`, behind a
+password. Nothing about visitors is stored that could identify them: no IP
+addresses, no full user agents and no cookies. A visitor is one device on one
+day (a daily rotating salt, as in Plausible).
+
+Set two environment variables locally and in Render:
+
+- `DATABASE_URL` - any PostgreSQL connection string. On Render, create a
+  PostgreSQL instance and use its internal URL. The `stats_pageviews` and
+  `stats_salts` tables are created automatically on first use; there is no
+  migration step.
+- `STATS_PASSWORD` - the password for `/tilastot`. Changing it signs everyone
+  out. Without it the page only says that statistics are not enabled.
+
+Without `DATABASE_URL` the site builds and runs normally and visits are not
+counted. Signing in to `/tilastot` also stops that browser's own visits from
+being counted.
+
 ## Structure
 
 - `app/` - Next.js App Router UI
