@@ -4,16 +4,23 @@
 
 :root {
   color-scheme: light;
+  --focus: #0f697c;
 }
 
-/* Height of the sticky header: two rows below 1024px, one row above. */
+/* Sections set on the ink surface switch the focus ring to the light tint. */
+.on-ink {
+  --focus: #7fc8d6;
+}
+
+/* Height of the sticky header bar: 56px below 1024px, 72px above. */
 html {
-  scroll-padding-top: 114px;
+  background: #08232a;
+  scroll-padding-top: 56px;
 }
 
 @media (min-width: 1024px) {
   html {
-    scroll-padding-top: 69px;
+    scroll-padding-top: 72px;
   }
 }
 
@@ -25,20 +32,19 @@ html {
 
 body {
   background: #ffffff;
-  color: #111a1c;
+  color: #33454a;
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  font-kerning: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
 h2,
 h3 {
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -48,11 +54,70 @@ li {
 }
 
 :focus-visible {
-  outline: 2px solid #0f697c;
-  outline-offset: 2px;
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
 
 ::selection {
   background: #0f697c;
   color: #ffffff;
+}
+
+@layer components {
+  /* Square marker, the same shape the logo is built from. It sits on the
+     optical centre of the first line whatever the size of the text. */
+  .marked {
+    display: grid;
+    grid-template-columns: 7px minmax(0, 1fr);
+    column-gap: 1.25rem;
+  }
+
+  .marked::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-top: calc(0.825em - 3.5px);
+    margin-top: calc(0.5lh - 3.5px);
+    background: #0f697c;
+  }
+
+  .select-chevron {
+    appearance: none;
+    color-scheme: dark;
+    padding-right: 3rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8' fill='none'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%23c5d2d4' stroke-width='1.25'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1.125rem center;
+  }
+
+  /* A 22px square inside a 44px target: the transparent border is the
+     hit area, the inset shadow draws the edge. */
+  .checkbox {
+    appearance: none;
+    flex: none;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    margin: 0 -11px;
+    border: 11px solid transparent;
+    background-color: #0f2f37;
+    background-clip: padding-box;
+    background-repeat: no-repeat;
+    background-position: center;
+    box-shadow: inset 0 0 0 1px #7a9197;
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      box-shadow 150ms;
+  }
+
+  .checkbox:focus-visible {
+    outline-offset: -8px;
+  }
+
+  .checkbox:checked {
+    background-color: #7fc8d6;
+    box-shadow: inset 0 0 0 1px #7fc8d6;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' viewBox='0 0 12 10' fill='none'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' stroke='%2308232a' stroke-width='1.75'/%3E%3C/svg%3E");
+  }
 }

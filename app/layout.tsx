@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 import { company } from "../lib/company";
 import "./globals.css";
 
-const sans = IBM_Plex_Sans({
+// One family. Its hyphen has real sidebearings, so "Sähkö-, tele-, LVI-" keeps
+// its rhythm at display size, and the diaeresis sits low enough for tight
+// leading over ä and ö.
+const sans = Hanken_Grotesk({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap"
@@ -43,7 +46,7 @@ export default function RootLayout({
       <body>
         <a
           href="#sisalto"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-brand"
+          className="on-ink sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-white focus:px-5 focus:py-2.5 focus:font-medium focus:text-ink-900"
         >
           Siirry sisältöön
         </a>

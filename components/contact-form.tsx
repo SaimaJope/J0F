@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { company } from "../lib/company";
-import { buttonPrimary } from "../lib/styles";
+import { buttonOnInk, linkOnInk } from "../lib/styles";
 
 type Status = "idle" | "sending" | "ok" | "error";
 type Invalid = "required" | "contact" | "phone" | null;
@@ -22,8 +22,9 @@ export type ContactTopic = (typeof topics)[number]["value"];
 
 const fallback = `Voit myös soittaa numeroon ${company.phone} tai lähettää sähköpostia osoitteeseen ${company.email}.`;
 
+// Set on the ink surface: a tonal plate with a single edge along the bottom.
 const fieldClass =
-  "block min-h-12 w-full rounded border border-line-strong bg-white px-3 py-2.5 text-[16px] text-ink focus:border-brand focus:outline focus:outline-2 focus:outline-offset-0 focus:outline-brand";
+  "block min-h-[52px] w-full border-0 border-b border-rule-field bg-ink-800 px-4 py-3 text-[1.0625rem] leading-[1.6] text-white transition-colors duration-200 hover:border-mist focus:border-brand-light focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-light";
 
 const errorId = "contact-form-error";
 
@@ -115,15 +116,15 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
 
   if (status === "ok") {
     return (
-      <div role="status">
-        <h3 ref={confirmationRef} tabIndex={-1} className="text-[22px] focus:outline-none">
+      <div role="status" className="border-t border-rule-dark pt-8">
+        <h3 ref={confirmationRef} tabIndex={-1} className="text-figure text-white focus:outline-none">
           Kiitos, viesti on lähetetty.
         </h3>
-        <p className="mt-2 text-ink-muted">Otamme sinuun yhteyttä.</p>
+        <p className="mt-4 text-mist">Otamme sinuun yhteyttä.</p>
         <button
           type="button"
           onClick={() => setStatus("idle")}
-          className="mt-5 font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:text-brand-dark"
+          className={`${linkOnInk} mt-10 inline-flex min-h-11 items-center`}
         >
           Lähetä toinen viesti
         </button>
@@ -135,7 +136,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
   const phoneInvalid = invalid === "contact" || invalid === "phone";
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-7">
       <Field label="Nimi" required>
         <input
           name="name"
@@ -149,7 +150,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
       </Field>
 
       <Field label="Aihe">
-        <select name="topic" defaultValue={defaultTopic ?? ""} className={fieldClass}>
+        <select name="topic" defaultValue={defaultTopic ?? ""} className={`${fieldClass} select-chevron`}>
           <option value="">Valitse aihe</option>
           {topics.map((topic) => (
             <option key={topic.value} value={topic.value}>
@@ -160,10 +161,10 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
       </Field>
 
       <fieldset>
-        <legend className="text-[15px] text-ink-muted">
+        <legend className="text-small text-mist-dim">
           Anna sähköposti tai puhelinnumero, jotta voimme vastata.
         </legend>
-        <div className="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-7 sm:grid-cols-2">
           <Field label="Sähköposti">
             <input
               name="email"
@@ -194,12 +195,12 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
           rows={6}
           aria-invalid={invalid === "required" || undefined}
           aria-describedby={invalid === "required" ? errorId : undefined}
-          className={fieldClass}
+          className={`${fieldClass} min-h-[168px] resize-y`}
         />
       </Field>
 
-      <label className="flex items-center gap-3 text-[16px]">
-        <input name="callback" type="checkbox" className="h-[18px] w-[18px] accent-brand" />
+      <label className="flex min-h-11 cursor-pointer items-center gap-3.5 text-mist hover:text-white">
+        <input name="callback" type="checkbox" className="checkbox" />
         Toivon, että minulle soitetaan.
       </label>
 
@@ -207,7 +208,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
         <p
           id={errorId}
           role="alert"
-          className="rounded border border-danger bg-danger-tint px-4 py-3 text-[16px] text-danger"
+          className="border-l-2 border-danger-light py-0.5 pl-4 text-danger-light"
         >
           {error}
         </p>
@@ -216,7 +217,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
       <button
         type="submit"
         aria-disabled={status === "sending"}
-        className={`${buttonPrimary} w-full sm:w-auto`}
+        className={`${buttonOnInk} w-full sm:w-auto sm:min-w-[200px]`}
       >
         {status === "sending" ? "Lähetetään…" : "Lähetä viesti"}
       </button>
@@ -241,12 +242,12 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="block text-[15px] font-medium text-ink">
+      <span className="block text-small font-medium text-white">
         {label}
-        {required && <span className="font-normal text-ink-muted"> (pakollinen)</span>}
+        {required && <span className="font-normal text-mist-dim"> (pakollinen)</span>}
       </span>
-      {hint && <span className="mt-0.5 block text-[15px] text-ink-muted">{hint}</span>}
-      <span className="mt-1.5 block">{children}</span>
+      {hint && <span className="mt-0.5 block text-small text-mist-dim">{hint}</span>}
+      <span className="mt-2.5 block">{children}</span>
     </label>
   );
 }

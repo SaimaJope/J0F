@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { company } from "../lib/company";
-import { buttonPrimary, container } from "../lib/styles";
+import { buttonOutline, container, quietOnInk } from "../lib/styles";
 import { NavLink } from "./nav-link";
 
 const nav = [
@@ -25,48 +25,58 @@ export function SiteHeader({
     ));
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white">
-      <div className={`${container} flex h-[68px] items-center justify-between gap-6`}>
-        <Link href="/" className="flex shrink-0 items-center gap-3">
-          <Image
-            src="/logo.png"
-            alt=""
-            width={34}
-            height={34}
-            priority
-            className="h-[34px] w-[34px] object-contain"
-          />
-          <span className="text-[17px] font-semibold tracking-tight">{company.name}</span>
-        </Link>
+    <>
+      <header className="on-ink sticky top-0 z-30 border-b border-rule-dark bg-ink-900 text-white">
+        <div className={`${container} flex h-14 items-center justify-between gap-6 lg:h-header`}>
+          <Link href="/" className="flex shrink-0 items-center gap-3">
+            <Image
+              src="/logo-white.png"
+              alt=""
+              width={28}
+              height={28}
+              priority
+              className="h-[26px] w-[26px] object-contain lg:h-7 lg:w-7"
+            />
+            <span className="text-[1.0625rem] font-medium tracking-[-0.015em]">
+              {company.name}
+            </span>
+          </Link>
 
-        <nav aria-label="Päävalikko" className="hidden items-center gap-7 text-[16px] lg:flex">
-          {links("text-ink-muted transition-colors hover:text-brand")}
-        </nav>
+          <div className="flex items-center gap-8 xl:gap-10">
+            <nav
+              aria-label="Päävalikko"
+              className="hidden items-center gap-8 text-small text-mist lg:flex xl:gap-10"
+            >
+              {links(quietOnInk)}
+            </nav>
 
-        <div className="flex items-center gap-5">
-          <a
-            href={company.phoneHref}
-            className="whitespace-nowrap text-[16px] font-semibold tabular-nums text-brand hover:text-brand-dark"
-          >
-            {company.phone}
-          </a>
-          <NavLink
-            href={quoteHref}
-            home={home}
-            className={`${buttonPrimary} hidden !py-2.5 sm:inline-flex`}
-          >
-            Pyydä tarjous
-          </NavLink>
+            <span aria-hidden className="hidden h-4 w-px bg-white/20 lg:block" />
+
+            <a
+              href={company.phoneHref}
+              className={`${quietOnInk} whitespace-nowrap text-small font-medium tabular-nums text-white`}
+            >
+              {company.phone}
+            </a>
+            <NavLink
+              href={quoteHref}
+              home={home}
+              className={`${buttonOutline} hidden !min-h-[40px] !px-5 !text-small sm:inline-flex`}
+            >
+              Pyydä tarjous
+            </NavLink>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <nav aria-label="Päävalikko" className="border-t border-line lg:hidden">
-        <div
-          className={`${container} flex justify-between py-2.5 text-[14px] sm:justify-start sm:gap-7 sm:text-[15px]`}
-        >
-          {links("whitespace-nowrap text-ink-muted hover:text-brand")}
+      <nav
+        aria-label="Päävalikko"
+        className="on-ink border-b border-rule-dark bg-ink-900 text-mist lg:hidden"
+      >
+        <div className={`${container} flex h-11 items-center justify-between text-[0.875rem] sm:justify-start sm:gap-8 sm:text-small`}>
+          {links(`${quietOnInk} whitespace-nowrap`)}
         </div>
       </nav>
-    </header>
+    </>
   );
 }

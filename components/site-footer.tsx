@@ -1,49 +1,57 @@
+import Image from "next/image";
 import Link from "next/link";
 import { company } from "../lib/company";
-import { container } from "../lib/styles";
+import { colLeft, container, grid, quietOnInk } from "../lib/styles";
 import { NavLink } from "./nav-link";
 
 export function SiteFooter({ home = false }: { home?: boolean }) {
   return (
-    <footer className="border-t border-line bg-white">
-      <div
-        className={`${container} flex flex-col gap-6 py-10 text-[15px] text-ink-muted md:flex-row md:items-start md:justify-between`}
-      >
-        <div>
-          <p className="font-semibold text-ink">{company.name}</p>
-          <address className="mt-1 not-italic">
+    <footer className="on-ink bg-ink-950 text-small text-mist-dim">
+      <div className={`${container} ${grid} gap-y-10 py-section-sm`}>
+        <div className={colLeft}>
+          <p className="flex items-center gap-3.5 text-white">
+            <Image
+              src="/logo-white.png"
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 object-contain"
+            />
+            <span className="text-heading font-medium">{company.name}</span>
+          </p>
+          <address className="mt-6 not-italic">
             {company.street}, <span className="whitespace-nowrap">{company.postal}</span>
           </address>
-          <p>Y-tunnus {company.businessId}</p>
+          <p className="mt-2 tabular-nums">Y-tunnus {company.businessId}</p>
         </div>
 
-        <div>
+        <div className="lg:col-span-2 lg:col-start-8 lg:pt-1.5">
           <p>
-            <a href={company.phoneHref} className="tabular-nums hover:text-brand">
+            <a href={company.phoneHref} className={`${quietOnInk} tabular-nums text-mist`}>
               {company.phone}
             </a>
           </p>
-          <p>
-            <a href={company.emailHref} className="hover:text-brand">
+          <p className="mt-2">
+            <a href={company.emailHref} className={`${quietOnInk} text-mist`}>
               {company.email}
             </a>
           </p>
         </div>
 
-        <nav aria-label="Alavalikko">
-          <ul className="space-y-1">
+        <nav aria-label="Alavalikko" className="lg:col-span-3 lg:col-start-10 lg:pt-1.5">
+          <ul className="space-y-2">
             <li>
-              <NavLink href="/#palvelut" home={home} className="hover:text-brand">
+              <NavLink href="/#palvelut" home={home} className={`${quietOnInk} text-mist`}>
                 Palvelut
               </NavLink>
             </li>
             <li>
-              <Link href="/kuntotutkimukset" className="hover:text-brand">
+              <Link href="/kuntotutkimukset" className={`${quietOnInk} text-mist`}>
                 Sähkölaitteistojen kuntotutkimukset
               </Link>
             </li>
             <li>
-              <NavLink href="/#yhteys" home={home} className="hover:text-brand">
+              <NavLink href="/#yhteys" home={home} className={`${quietOnInk} text-mist`}>
                 Pyydä tarjous
               </NavLink>
             </li>
