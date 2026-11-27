@@ -20,11 +20,16 @@ const topics = [
 
 export type ContactTopic = (typeof topics)[number]["value"];
 
+// Window event a "Pyydä tarjous" shortcut sends with a topic value as its
+// detail. The form preselects the topic, brings itself into view and takes
+// focus, and cancels the event to say it has done so.
+export const quoteEvent = "jobfuture:quote";
+
 const fallback = `Voit myös soittaa numeroon ${company.phone} tai lähettää sähköpostia osoitteeseen ${company.email}.`;
 
 // Set on the ink surface: a tonal plate with a single edge along the bottom.
 const fieldClass =
-  "block min-h-[52px] w-full border-0 border-b border-rule-field bg-ink-800 px-4 py-3 text-[1.0625rem] leading-[1.6] text-white transition-colors duration-200 hover:border-mist focus:border-brand-light focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-light";
+  "block min-h-[52px] w-full border-0 border-b border-rule-field bg-ink-800 px-4 py-3 text-[1.0625rem] leading-[1.6] text-white transition-colors duration-quick hover:border-mist focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-light";
 
 const errorId = "contact-form-error";
 
@@ -47,6 +52,25 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
       field(formRef.current, "name")?.focus();
     }
   }, [status]);
+
+  useEffect(() => {
+    function takeTopic(event: Event) {
+      const form = formRef.current;
+      if (!form) return;
+      const topic = (event as CustomEvent<unknown>).detail;
+      const select = field(form, "topic") as HTMLSelectElement | null;
+      if (!select) return;
+      if (topics.some((item) => item.value === topic)) select.value = String(topic);
+      event.preventDefault();
+
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      select.focus({ preventScroll: true });
+    }
+
+    window.addEventListener(quoteEvent, takeTopic);
+    return () => window.removeEventListener(quoteEvent, takeTopic);
+  }, []);
 
   function fail(message: string, reason: Invalid, focusName?: string) {
     setStatus("error");
@@ -124,9 +148,9 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
         <button
           type="button"
           onClick={() => setStatus("idle")}
-          className={`${linkOnInk} mt-10 inline-flex min-h-11 items-center`}
+          className="group mt-10 inline-flex min-h-11 items-center"
         >
-          Lähetä toinen viesti
+          <span className={linkOnInk}>Lähetä toinen viesti</span>
         </button>
       </div>
     );
@@ -136,7 +160,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
   const phoneInvalid = invalid === "contact" || invalid === "phone";
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-7">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="scroll-mt-6 space-y-7">
       <Field label="Nimi" required>
         <input
           name="name"
@@ -217,7 +241,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
       <button
         type="submit"
         aria-disabled={status === "sending"}
-        className={`${buttonOnInk} w-full sm:w-auto sm:min-w-[200px]`}
+        className={`${buttonOnInk} send-button w-full sm:w-auto sm:min-w-[200px]`}
       >
         {status === "sending" ? "Lähetetään…" : "Lähetä viesti"}
       </button>
@@ -247,7 +271,7 @@ function Field({
         {required && <span className="font-normal text-mist-dim"> (pakollinen)</span>}
       </span>
       {hint && <span className="mt-0.5 block text-small text-mist-dim">{hint}</span>}
-      <span className="mt-2.5 block">{children}</span>
+      <span className="field-edge mt-2.5 block">{children}</span>
     </label>
   );
 }

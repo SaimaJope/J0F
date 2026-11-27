@@ -5,6 +5,16 @@
 :root {
   color-scheme: light;
   --focus: #0f697c;
+
+  /* Motion. One decelerating curve for everything that moves, and three
+     durations: quick for colour, base for hover lines and arrows, slow for
+     content arriving. */
+  --ease: cubic-bezier(0.3, 0.3, 0.1, 1);
+  --dur-quick: 160ms;
+  --dur-base: 320ms;
+  --dur-slow: 600ms;
+  --stagger: 70ms;
+  --rise: 12px;
 }
 
 /* Sections set on the ink surface switch the focus ring to the light tint. */
@@ -107,8 +117,8 @@ li {
     box-shadow: inset 0 0 0 1px #7a9197;
     cursor: pointer;
     transition:
-      background-color 150ms,
-      box-shadow 150ms;
+      background-color var(--dur-quick) var(--ease),
+      box-shadow var(--dur-quick) var(--ease);
   }
 
   .checkbox:focus-visible {
@@ -119,5 +129,366 @@ li {
     background-color: #7fc8d6;
     box-shadow: inset 0 0 0 1px #7fc8d6;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' viewBox='0 0 12 10' fill='none'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' stroke='%2308232a' stroke-width='1.75'/%3E%3C/svg%3E");
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Motion
+   Everything below is additive: with motion reduced, without JavaScript or
+   before hydration, every element renders in its final state.
+   ------------------------------------------------------------------------ */
+
+/* Hairline drawn by a pseudo-element so it can be drawn in. The element
+   keeps its 1px top border for layout, the line sits exactly on it. Colour
+   comes from --hair (set with [--hair:...] classes). */
+.hair {
+  position: relative;
+  border-top-color: transparent !important;
+}
+
+.hair::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  background: var(--hair, #dbe2e3);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* Links: the underline is a 1px background line that sits where
+   text-underline-offset put it (baseline + offset; Hanken's descent is
+   0.3em). On hover a second line draws over it from the left and leaves to
+   the right. */
+.draw-line {
+  --line-trim: 0px;
+  text-decoration: none;
+  padding-bottom: max(0px, calc(var(--line-offset, 7px) + 1px - 0.3em));
+  background-image: linear-gradient(var(--line-hover), var(--line-hover)),
+    linear-gradient(var(--line, transparent), var(--line, transparent));
+  background-repeat: no-repeat;
+  background-size:
+    0 1px,
+    calc(100% - var(--line-trim)) 1px;
+  background-position-x: calc(100% - var(--line-trim)), 0;
+  background-position-y: calc(100% - max(0px, calc(0.3em - var(--line-offset, 7px) - 1px)));
+  transition:
+    color var(--dur-quick) var(--ease),
+    background-size var(--dur-base) var(--ease);
+}
+
+/* An arrow after the text stays outside the line, as it did with
+   text-decoration. */
+.draw-line:has(> svg:last-child) {
+  --line-trim: calc(0.625rem + 0.72em);
+}
+
+.draw-line:hover,
+.draw-line:focus-visible,
+a:hover > .draw-line,
+button:hover > .draw-line,
+a:focus-visible > .draw-line,
+button:focus-visible > .draw-line {
+  background-size:
+    calc(100% - var(--line-trim)) 1px,
+    calc(100% - var(--line-trim)) 1px;
+  background-position-x: 0, 0;
+}
+
+/* Form fields: the bottom edge draws in on focus. */
+.field-edge {
+  position: relative;
+}
+
+.field-edge::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: #7fc8d6;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease);
+  pointer-events: none;
+}
+
+.field-edge:has([aria-invalid="true"])::after {
+  background: #ffb4a8;
+}
+
+.field-edge:focus-within::after {
+  transform: scaleX(1);
+}
+
+/* Submit button while sending: a hairline along the bottom edge measures
+   across and back. */
+.send-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.send-button[aria-disabled="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  animation: measure 1.6s var(--ease) infinite;
+}
+
+@keyframes measure {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+  50% {
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+  50.01% {
+    transform: scaleX(1);
+    transform-origin: right center;
+  }
+  100% {
+    transform: scaleX(0);
+    transform-origin: right center;
+  }
+}
+
+/* Site header: one surface with the hero at the top of the page, a hairline
+   once content passes under it. */
+.site-header {
+  border-bottom-color: transparent;
+  transition: border-color var(--dur-base) var(--ease);
+}
+
+html[data-scrolled] .site-header {
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Display headings are set line by line so each line can rise from its own
+   mask. The block lines are part of the static layout in every mode. */
+.enter-line,
+.enter-line > span {
+  display: block;
+}
+
+/* Services index: each row is a shortcut to the quote form. */
+.service-row::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  background: #0f697c;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform var(--dur-base) var(--ease);
+  pointer-events: none;
+}
+
+.service-link::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.service-link:focus-visible {
+  outline: none;
+}
+
+.service-link:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
+.service-title {
+  display: inline-block;
+  transition:
+    color var(--dur-quick) var(--ease),
+    transform var(--dur-base) var(--ease);
+}
+
+.service-cta {
+  transition:
+    opacity var(--dur-base) var(--ease),
+    transform var(--dur-base) var(--ease);
+}
+
+.service-cta svg {
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.service-row:focus-within::before {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+.service-row:focus-within .service-title {
+  color: #0f697c;
+  transform: translateX(8px);
+}
+
+.service-row:focus-within .service-cta {
+  opacity: 1;
+  transform: translateX(8px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Hidden until the row is pointed at; still in the accessibility tree
+     through the link's description. */
+  .service-cta--hover {
+    opacity: 0;
+  }
+
+  .service-row:hover::before {
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+
+  .service-row:hover .service-title {
+    color: #0f697c;
+    transform: translateX(8px);
+  }
+
+  .service-row:hover .service-cta {
+    opacity: 1;
+    transform: translateX(8px);
+  }
+
+  .service-row:hover .service-cta svg {
+    transform: rotate(90deg) translateX(3px);
+  }
+}
+
+/* Touch: a short press shows the same line, without a lingering hover. */
+@media (hover: none) {
+  .service-row:active::before {
+    transform: scaleX(1);
+    transform-origin: left center;
+    transition-duration: var(--dur-quick);
+  }
+
+  .service-row:active .service-title {
+    color: #0f697c;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* First screen, on load, before hydration. Lines rise from their masks in
+     a short stagger, the hairline draws, the text below settles in. The
+     whole entrance ends within 900ms. */
+  .enter-line {
+    clip-path: inset(-0.2em -0.3em -0.15em -0.3em);
+  }
+
+  .enter-line > span {
+    animation: rise-in var(--dur-slow) var(--ease) both;
+    animation-delay: calc(var(--n, 0) * var(--stagger));
+  }
+
+  .enter-rule::after {
+    animation: draw var(--dur-slow) var(--ease) 160ms both;
+  }
+
+  .enter-fade {
+    animation: fade-up var(--dur-slow) var(--ease) both;
+    animation-delay: var(--delay, 240ms);
+  }
+
+  /* Below the fold. Motion.tsx marks elements that start off screen with
+     .reveal-wait and removes it when they scroll in; --i staggers elements
+     that arrive together. */
+  .reveal-fade {
+    transition:
+      opacity var(--dur-slow) var(--ease),
+      transform var(--dur-slow) var(--ease);
+    transition-delay: calc(var(--i, 0) * var(--stagger) + var(--d, 0ms));
+  }
+
+  .hair::after,
+  .marked::before {
+    transition:
+      transform var(--dur-slow) var(--ease),
+      opacity var(--dur-slow) var(--ease);
+    transition-delay: calc(var(--i, 0) * var(--stagger));
+  }
+
+  .reveal-wait:not(:focus-within).reveal-fade,
+  .reveal-wait:not(:focus-within) .reveal-fade {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+
+  .reveal-wait:not(:focus-within).hair::after {
+    transform: scaleX(0);
+  }
+
+  .reveal-wait:not(:focus-within).marked::before {
+    opacity: 0;
+  }
+
+  /* Keyboard focus never waits for a reveal. */
+  .reveal-wait:focus-within.reveal-fade,
+  .reveal-wait:focus-within .reveal-fade {
+    transition: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    transform: translateY(calc(100% + 0.2em));
+  }
+}
+
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+
+/* Reduced motion: final states at once. Colour may still change. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: var(--dur-quick) !important;
+  }
+
+  .service-row:hover .service-title,
+  .service-row:focus-within .service-title,
+  .service-row:hover .service-cta,
+  .service-row:focus-within .service-cta {
+    transform: none;
+  }
+
+  .service-row:hover .service-cta svg {
+    transform: rotate(90deg);
+  }
+}
+
+@media print {
+  .reveal-wait .reveal-fade,
+  .reveal-wait.reveal-fade {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

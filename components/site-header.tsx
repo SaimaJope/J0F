@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { company } from "../lib/company";
 import { buttonOutline, container, quietOnInk } from "../lib/styles";
+import { Motion } from "./motion";
 import { NavLink } from "./nav-link";
 
 const nav = [
@@ -26,7 +27,9 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="on-ink sticky top-0 z-30 border-b border-rule-dark bg-ink-900 text-white">
+      <Motion />
+      {/* The bottom hairline appears once the page scrolls (.site-header). */}
+      <header className="site-header on-ink sticky top-0 z-30 border-b bg-ink-900 text-white">
         <div className={`${container} flex h-14 items-center justify-between gap-6 lg:h-header`}>
           <Link href="/" className="flex shrink-0 items-center gap-3">
             <Image

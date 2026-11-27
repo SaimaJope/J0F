@@ -40,12 +40,19 @@ export default function KuntotutkimuksetPage() {
         <article>
           <div className="on-ink bg-ink-900 text-mist">
             <div className={`${container} pb-section-sm pt-section-sm lg:pt-24`}>
-              <h1 className="text-display text-white lg:text-display-lg">Sähkölaitteistojen kuntotutkimukset</h1>
+              <h1 className="text-display text-white lg:text-display-lg">
+                <span className="enter-line">
+                  <span>Sähkölaitteistojen</span>
+                </span>{" "}
+                <span className="enter-line [--n:1]">
+                  <span>kuntotutkimukset</span>
+                </span>
+              </h1>
 
               <div
-                className={`${grid} mt-12 gap-y-14 border-t border-rule-dark pt-8 sm:mt-16 sm:pt-10`}
+                className={`${grid} hair enter-rule mt-12 gap-y-14 border-t pt-8 [--hair:theme(colors.rule.dark)] sm:mt-16 sm:pt-10`}
               >
-                <div className={colLeft}>
+                <div className={`${colLeft} enter-fade`}>
                   <p className="max-w-[36em] text-lead">
                     <strong className="font-semibold text-white">
                       Mitä kiinteistön sähköjärjestelmässä pitää korjata nyt, ja mitä voi
@@ -64,7 +71,10 @@ export default function KuntotutkimuksetPage() {
                   </p>
                 </div>
 
-                <aside aria-label="Yhteystiedot" className={colRight}>
+                <aside
+                  aria-label="Yhteystiedot"
+                  className={`${colRight} enter-fade [--delay:300ms]`}
+                >
                   <p className="font-medium text-white">{company.contactPerson}</p>
                   <p className="text-mist-dim">{company.contactTitle}</p>
                   <p className="mt-6">
@@ -89,25 +99,36 @@ export default function KuntotutkimuksetPage() {
           </div>
 
           <div className={`${container} py-section`}>
-            <h2 className={titleOnWhite}>Milloin kuntotutkimus kannattaa tehdä?</h2>
+            <h2 data-reveal className={`${titleOnWhite} reveal-fade`}>
+              Milloin kuntotutkimus kannattaa tehdä?
+            </h2>
 
             <div className={`${grid} mt-10 gap-y-10 lg:mt-14`}>
               <ul className={`${colLeft} self-start border-b border-rule`}>
-                <li className="marked border-t border-rule py-5 first:border-ink lg:py-6">
-                  Kun taloyhtiö suunnittelee peruskorjausta ja tarvitsee tietoa siitä, mitä
-                  sähköjärjestelmässä kannattaa uusia samalla.
+                <li
+                  data-reveal
+                  className="marked hair border-t py-5 [--hair:theme(colors.ink.DEFAULT)] lg:py-6"
+                >
+                  <span className="reveal-fade">
+                    Kun taloyhtiö suunnittelee peruskorjausta ja tarvitsee tietoa siitä, mitä
+                    sähköjärjestelmässä kannattaa uusia samalla.
+                  </span>
                 </li>
-                <li className="marked border-t border-rule py-5 lg:py-6">
-                  Kun kiinteistön sähkölaitteisto ikääntyy tai järjestelmässä esiintyy
-                  toistuvia vikoja.
+                <li data-reveal className="marked hair border-t py-5 lg:py-6">
+                  <span className="reveal-fade">
+                    Kun kiinteistön sähkölaitteisto ikääntyy tai järjestelmässä esiintyy
+                    toistuvia vikoja.
+                  </span>
                 </li>
-                <li className="marked border-t border-rule py-5 lg:py-6">
-                  Kun kiinteistön käyttötarkoitus muuttuu ja halutaan selvittää, miten
-                  nykyinen sähkölaitteisto vastaa tulevia tarpeita.
+                <li data-reveal className="marked hair border-t py-5 lg:py-6">
+                  <span className="reveal-fade">
+                    Kun kiinteistön käyttötarkoitus muuttuu ja halutaan selvittää, miten
+                    nykyinen sähkölaitteisto vastaa tulevia tarpeita.
+                  </span>
                 </li>
               </ul>
 
-              <p className={`${colRight} lg:pt-6`}>
+              <p data-reveal className={`${colRight} reveal-fade lg:pt-6`}>
                 Tutkimuksen laajuus sovitaan kohteen mukaan. Käymme läpi sovitut
                 sähköasennukset ja dokumentit sekä teemme tarvittavat mittaukset ja
                 toimintakokeet.{" "}
@@ -122,7 +143,7 @@ export default function KuntotutkimuksetPage() {
 
           <div className="on-ink bg-ink-900 text-mist">
             <div className={`${container} ${grid} gap-y-14 py-section`}>
-              <div className={colLeft}>
+              <div data-reveal className={`${colLeft} reveal-fade`}>
                 <h2 id="tarjous" className="scroll-mt-section text-title text-white">
                   Pyydä tarjous kuntotutkimuksesta
                 </h2>
@@ -144,7 +165,7 @@ export default function KuntotutkimuksetPage() {
                 </p>
               </div>
 
-              <div className={`${colRight} lg:pt-3`}>
+              <div data-reveal className={`${colRight} reveal-fade lg:pt-3`}>
                 <ContactForm defaultTopic="kuntotutkimus" />
               </div>
             </div>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Arrow } from "../components/arrow";
 import { ContactDetails } from "../components/contact-details";
-import { ContactForm } from "../components/contact-form";
+import { ContactForm, type ContactTopic } from "../components/contact-form";
 import { SiteFooter } from "../components/site-footer";
 import { SiteHeader } from "../components/site-header";
 import { company } from "../lib/company";
@@ -17,34 +17,41 @@ import {
   titleOnWhite
 } from "../lib/styles";
 
-const services = [
+// Each service row is a shortcut to the quote form with its topic chosen.
+const services: { title: string; topic: ContactTopic; description: string }[] = [
   {
     title: "Kaapelitutkaukset",
+    topic: "kaapelitutkaus",
     description:
       "Tarjoamme kaapelitutkauksiin liittyviä palveluita esimerkiksi kaapeleiden sijainnin, kunnon tai vikatilanteiden selvittämiseen."
   },
   {
     title: "Sähkö- ja telejärjestelmien konsultointi",
+    topic: "konsultointi",
     description:
       "Annamme asiantuntevaa konsultointia sähkö- ja telejärjestelmiin liittyvissä kysymyksissä. Konsultointi voi liittyä esimerkiksi järjestelmien kehittämiseen, korjaustarpeisiin, toteutusvaihtoehtoihin tai hankintojen suunnitteluun."
   },
   {
     title: "Pienimuotoiset sähkö- ja telejärjestelmien suunnittelut",
+    topic: "suunnittelu",
     description:
       "Laadimme pienimuotoisia sähkö- ja telejärjestelmien suunnitelmia asiakkaan tarpeiden mukaisesti."
   },
   {
     title: "Pienimuotoiset sähkö-, tele- ja kylmätekniikan korjaus- ja asennuspalvelut",
+    topic: "korjaus-asennus",
     description:
       "Toteutamme pienimuotoisia korjaus- ja asennustöitä sähkö-, tele- ja kylmätekniikan kohteissa. Työt arvioidaan aina tapauskohtaisesti."
   },
   {
     title: "Ilmalämpöpumppujen ja jäähdytyslaitteiden tarjoukset, myynti ja asennus",
+    topic: "lampopumppu",
     description:
       "Tarjoamme ilmalämpöpumppuihin ja jäähdytyslaitteisiin liittyviä tarjous- ja myyntipalveluita. Autamme sopivan laitteen valinnassa kohteen ja käyttötarpeen mukaan."
   },
   {
     title: "LVI- ja sähkötarvikkeiden tarjoukset ja myynti",
+    topic: "tarvikkeet",
     description:
       "Teemme tarjouksia LVI- ja sähkötarvikkeista asiakkaan tarpeiden mukaan. Tarvikkeet toimitetaan sovitun tarjouksen perusteella."
   }
@@ -65,13 +72,21 @@ export default function Home() {
         <section className="on-ink bg-ink-900 text-mist">
           <div className={`${container} pb-section-sm pt-section-sm lg:pt-24`}>
             <h1 className="max-w-[1016px] text-display text-white lg:text-display-lg">
-              Sähkö-, tele-, LVI- ja kylmätekniikan palvelut Leppävirralta
+              <span className="enter-line">
+                <span>Sähkö-, tele-, LVI-</span>
+              </span>{" "}
+              <span className="enter-line [--n:1]">
+                <span>ja kylmätekniikan</span>
+              </span>{" "}
+              <span className="enter-line [--n:2]">
+                <span>palvelut Leppävirralta</span>
+              </span>
             </h1>
 
             <div
-              className={`${grid} mt-12 gap-y-14 border-t border-rule-dark pt-8 sm:mt-16 sm:pt-10`}
+              className={`${grid} hair enter-rule mt-12 gap-y-14 border-t pt-8 [--hair:theme(colors.rule.dark)] sm:mt-16 sm:pt-10`}
             >
-              <div className={colLeft}>
+              <div className={`${colLeft} enter-fade`}>
                 <p className="max-w-[36em] text-lead [text-wrap:balance]">
                   Teemme sähkölaitteistojen kuntotutkimuksia ja kaapelitutkauksia sekä
                   konsultoimme sähkö- ja telejärjestelmiin liittyvissä kysymyksissä. Myymme
@@ -82,14 +97,15 @@ export default function Home() {
                   <a href="#yhteys" className={buttonOnInk}>
                     Pyydä tarjous
                   </a>
-                  <a href="#palvelut" className={linkOnInk}>
-                    Katso palvelut
+                  {/* A flex item is a block, so the line goes on the text. */}
+                  <a href="#palvelut" className="group font-medium text-white">
+                    <span className={linkOnInk}>Katso palvelut</span>
                     <Arrow direction="down" />
                   </a>
                 </div>
               </div>
 
-              <aside aria-label="Yhteystiedot" className={colRight}>
+              <aside aria-label="Yhteystiedot" className={`${colRight} enter-fade [--delay:300ms]`}>
                 <p className="font-medium text-white">{company.contactPerson}</p>
                 <p className="text-mist-dim">{company.contactTitle}</p>
                 <p className="mt-6">
@@ -112,10 +128,12 @@ export default function Home() {
 
         <section id="palvelut">
           <div className={`${container} py-section`}>
-            <h2 className={titleOnWhite}>Sähkölaitteistojen kuntotutkimukset</h2>
+            <h2 data-reveal className={`${titleOnWhite} reveal-fade`}>
+              Sähkölaitteistojen kuntotutkimukset
+            </h2>
 
             <div className={`${grid} mt-8 gap-y-6 lg:mt-14`}>
-              <p className={`${colLeft} text-lead`}>
+              <p data-reveal className={`${colLeft} reveal-fade text-lead`}>
                 <strong className="font-semibold text-ink">
                   Mitä kiinteistön sähköjärjestelmässä pitää korjata nyt, ja mitä voi
                   suunnitella myöhemmäksi?
@@ -123,7 +141,7 @@ export default function Home() {
                 JOB Future Oy tutkii sähkölaitteiston kunnon ja antaa selkeät suositukset
                 kunnossapidon, korjausten ja investointien suunnitteluun.
               </p>
-              <div className={`${colRight} lg:pt-1`}>
+              <div data-reveal className={`${colRight} reveal-fade lg:pt-1`}>
                 <p>
                   <strong className="font-semibold text-ink">
                     JOB Future Oy on SETI Oy:n hyväksymä sähkölaitteiston
@@ -146,9 +164,10 @@ export default function Home() {
               {surveyFacts.map((fact) => (
                 <li
                   key={fact}
-                  className="marked border-t border-rule py-5 text-ink lg:border-ink lg:pb-0 lg:pr-8 lg:pt-6 lg:text-heading"
+                  data-reveal
+                  className="marked hair border-t py-5 text-ink lg:pb-0 lg:pr-8 lg:pt-6 lg:text-heading lg:[--hair:theme(colors.ink.DEFAULT)]"
                 >
-                  {fact}
+                  <span className="reveal-fade">{fact}</span>
                 </li>
               ))}
             </ul>
@@ -156,22 +175,55 @@ export default function Home() {
         </section>
 
         <section className={`${container} pb-section`}>
-          <h2 className={titleOnWhite}>Muut palvelut</h2>
+          <h2 data-reveal className={`${titleOnWhite} reveal-fade`}>
+            Muut palvelut
+          </h2>
           <ul className="mt-10 border-b border-rule lg:mt-14">
-            {services.map((service) => (
+            {services.map((service, index) => (
               <li
                 key={service.title}
-                className={`${grid} gap-y-3 border-t border-rule py-8 first:border-ink lg:py-10`}
+                data-reveal
+                className={`${grid} service-row hair gap-y-3 border-t py-8 first:[--hair:theme(colors.ink.DEFAULT)] lg:gap-y-0 lg:py-10`}
               >
-                <h3 className={`${colLeft} max-w-[26em] text-heading font-medium text-ink`}>
-                  {service.title}
-                </h3>
-                <p className={colRight}>{service.description}</p>
+                <div className={colLeft}>
+                  {/* The link's ::after covers the whole row, so nothing between
+                      it and the <li> may carry a transform. */}
+                  <h3 className="max-w-[26em] text-heading font-medium text-ink">
+                    <a
+                      href="#yhteys"
+                      data-quote-topic={service.topic}
+                      aria-describedby={`palvelu-${index}`}
+                      className="service-link"
+                    >
+                      <span className="reveal-fade inline-block">
+                        <span className="service-title">{service.title}</span>
+                      </span>
+                    </a>
+                  </h3>
+                  {/* Pointer devices: appears under the title on hover. Takes
+                      no height, so the row keeps its measure. */}
+                  <span aria-hidden className="hidden h-0 lg:block">
+                    <span className="service-cta service-cta--hover inline-block pt-2 text-small font-medium leading-5 text-brand">
+                      Pyydä tarjous
+                      <Arrow direction="down" />
+                    </span>
+                  </span>
+                </div>
+                <p className={`${colRight} reveal-fade [--d:60ms]`}>{service.description}</p>
+                <span
+                  id={`palvelu-${index}`}
+                  className="reveal-fade text-small font-medium text-brand [--d:120ms] lg:hidden"
+                >
+                  <span className="service-cta inline-block">
+                    Pyydä tarjous
+                    <Arrow direction="down" />
+                  </span>
+                </span>
               </li>
             ))}
           </ul>
           <div className={`${grid} mt-8`}>
-            <p className={`${colRight} text-small text-muted`}>
+            <p data-reveal className={`${colRight} reveal-fade text-small text-muted`}>
               Kaikki palvelut ja toimitukset toteutetaan erillisen tarjouksen perusteella.
             </p>
           </div>
@@ -179,7 +231,7 @@ export default function Home() {
 
         <section id="yhteys" className="on-ink bg-ink-900 text-mist">
           <div className={`${container} ${grid} gap-y-16 py-section`}>
-            <div className={colLeft}>
+            <div data-reveal className={`${colLeft} reveal-fade`}>
               <h2 className="text-title text-white">Pyydä tarjous</h2>
               <p className="mt-6 max-w-[30em] text-lead">
                 Kerro lyhyesti kohteesta, palvelutarpeesta tai tarvikkeista, niin teemme
@@ -187,7 +239,7 @@ export default function Home() {
               </p>
               <ContactDetails className="mt-12 max-w-[491px] lg:mt-16" />
             </div>
-            <div className={`${colRight} lg:pt-3`}>
+            <div data-reveal className={`${colRight} reveal-fade lg:pt-3`}>
               <ContactForm />
             </div>
           </div>
