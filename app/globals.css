@@ -6,12 +6,13 @@
   color-scheme: light;
   --focus: #0f697c;
 
-  /* Motion. One decelerating curve for everything that moves, and three
-     durations: quick for colour, base for hover lines and arrows, slow for
-     content arriving. */
+  /* Motion. One decelerating curve for everything that moves. Durations:
+     quick for colour, base for hover lines and arrows, reveal for list text
+     arriving, slow for the first screen and drawn hairlines. */
   --ease: cubic-bezier(0.3, 0.3, 0.1, 1);
   --dur-quick: 160ms;
   --dur-base: 320ms;
+  --dur-reveal: 400ms;
   --dur-slow: 600ms;
   --stagger: 70ms;
   --rise: 12px;
@@ -197,33 +198,6 @@ button:focus-visible > .draw-line {
   background-position-x: 0, 0;
 }
 
-/* Form fields: the bottom edge draws in on focus. */
-.field-edge {
-  position: relative;
-}
-
-.field-edge::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: #7fc8d6;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform var(--dur-base) var(--ease);
-  pointer-events: none;
-}
-
-.field-edge:has([aria-invalid="true"])::after {
-  background: #ffb4a8;
-}
-
-.field-edge:focus-within::after {
-  transform: scaleX(1);
-}
-
 /* Submit button while sending: a hairline along the bottom edge measures
    across and back. */
 .send-button {
@@ -273,8 +247,12 @@ html[data-scrolled] .site-header {
 }
 
 /* Display headings are set line by line so each line can rise from its own
-   mask. The block lines are part of the static layout in every mode. */
-.enter-line,
+   mask. Each line is an inline box, so the heading still wraps as plain text
+   would; a line only breaks inside itself when it does not fit. */
+.enter-line {
+  display: inline-block;
+}
+
 .enter-line > span {
   display: block;
 }
@@ -295,33 +273,35 @@ html[data-scrolled] .site-header {
   pointer-events: none;
 }
 
-.service-link::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-}
+/* From 1024px the whole row is the link's hit area (the description sits
+   above it so its text can still be selected). On smaller screens only the
+   title and the "Pyydä tarjous" label are links, so touching the text while
+   reading does not jump to the form. */
+@media (min-width: 1024px) {
+  .service-link::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+  }
 
-.service-link:focus-visible {
-  outline: none;
-}
+  .service-link:focus-visible {
+    outline: none;
+  }
 
-.service-link:focus-visible::after {
-  outline: 2px solid var(--focus);
-  outline-offset: 0;
+  .service-link:focus-visible::after {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+  }
 }
 
 .service-title {
   display: inline-block;
-  transition:
-    color var(--dur-quick) var(--ease),
-    transform var(--dur-base) var(--ease);
+  transition: color var(--dur-quick) var(--ease);
 }
 
 .service-cta {
-  transition:
-    opacity var(--dur-base) var(--ease),
-    transform var(--dur-base) var(--ease);
+  transition: opacity var(--dur-base) var(--ease);
 }
 
 .service-cta svg {
@@ -335,12 +315,10 @@ html[data-scrolled] .site-header {
 
 .service-row:focus-within .service-title {
   color: #0f697c;
-  transform: translateX(8px);
 }
 
 .service-row:focus-within .service-cta {
   opacity: 1;
-  transform: translateX(8px);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -357,12 +335,10 @@ html[data-scrolled] .site-header {
 
   .service-row:hover .service-title {
     color: #0f697c;
-    transform: translateX(8px);
   }
 
   .service-row:hover .service-cta {
     opacity: 1;
-    transform: translateX(8px);
   }
 
   .service-row:hover .service-cta svg {
@@ -370,15 +346,16 @@ html[data-scrolled] .site-header {
   }
 }
 
-/* Touch: a short press shows the same line, without a lingering hover. */
+/* Touch: pressing one of the row's links shows the same line, without a
+   lingering hover. */
 @media (hover: none) {
-  .service-row:active::before {
+  .service-row:has(a:active)::before {
     transform: scaleX(1);
     transform-origin: left center;
     transition-duration: var(--dur-quick);
   }
 
-  .service-row:active .service-title {
+  .service-row:has(a:active) .service-title {
     color: #0f697c;
   }
 }
@@ -405,13 +382,16 @@ html[data-scrolled] .site-header {
     animation-delay: var(--delay, 240ms);
   }
 
-  /* Below the fold. Motion.tsx marks elements that start off screen with
-     .reveal-wait and removes it when they scroll in; --i staggers elements
-     that arrive together. */
+  /* Below the fold, lists only: hairlines draw in and the item text settles.
+     Motion.tsx marks items that start off screen with .reveal-wait and
+     removes it just before they scroll in; --i staggers items that arrive
+     together. Headings, running copy and the contact section are simply
+     there. */
   .reveal-fade {
+    --rise: 6px;
     transition:
-      opacity var(--dur-slow) var(--ease),
-      transform var(--dur-slow) var(--ease);
+      opacity var(--dur-reveal) var(--ease),
+      transform var(--dur-reveal) var(--ease);
     transition-delay: calc(var(--i, 0) * var(--stagger) + var(--d, 0ms));
   }
 
@@ -473,22 +453,31 @@ html[data-scrolled] .site-header {
     transition-duration: var(--dur-quick) !important;
   }
 
-  .service-row:hover .service-title,
-  .service-row:focus-within .service-title,
-  .service-row:hover .service-cta,
-  .service-row:focus-within .service-cta {
-    transform: none;
-  }
-
   .service-row:hover .service-cta svg {
     transform: rotate(90deg);
   }
 }
 
+/* Print shows the finished page even if beforeprint never fired. */
 @media print {
   .reveal-wait .reveal-fade,
   .reveal-wait.reveal-fade {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .reveal-wait.hair::after {
+    transform: none !important;
+  }
+
+  .reveal-wait.marked::before {
+    opacity: 1 !important;
+  }
+
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

@@ -11,9 +11,9 @@ import type { Config } from "tailwindcss";
 // Lines     Hairlines instead of boxes. Radius is 0, like the logo.
 // Accent    Logo teal for small marks on white, a lighter tint of the same
 //           hue on ink. Never a fill.
-// Motion    One decelerating curve, three durations (globals.css). Lines
-//           draw from the left, content rises a few pixels. Nothing loops
-//           except the sending indicator.
+// Motion    One decelerating curve, a few fixed durations (globals.css).
+//           Lines draw from the left, list text rises a few pixels.
+//           Nothing loops except the sending indicator.
 const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -98,7 +98,7 @@ const config: Config = {
       maxWidth: {
         page: "1320px"
       },
-      // Motion: one curve and three durations, defined as custom properties
+      // Motion: one curve and its durations, defined as custom properties
       // in globals.css so CSS and Tailwind classes share them.
       transitionTimingFunction: {
         DEFAULT: "var(--ease)",

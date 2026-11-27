@@ -99,7 +99,7 @@ export default function KuntotutkimuksetPage() {
           </div>
 
           <div className={`${container} py-section`}>
-            <h2 data-reveal className={`${titleOnWhite} reveal-fade`}>
+            <h2 className={titleOnWhite}>
               Milloin kuntotutkimus kannattaa tehdä?
             </h2>
 
@@ -128,7 +128,7 @@ export default function KuntotutkimuksetPage() {
                 </li>
               </ul>
 
-              <p data-reveal className={`${colRight} reveal-fade lg:pt-6`}>
+              <p className={`${colRight} lg:pt-6`}>
                 Tutkimuksen laajuus sovitaan kohteen mukaan. Käymme läpi sovitut
                 sähköasennukset ja dokumentit sekä teemme tarvittavat mittaukset ja
                 toimintakokeet.{" "}
@@ -143,7 +143,7 @@ export default function KuntotutkimuksetPage() {
 
           <div className="on-ink bg-ink-900 text-mist">
             <div className={`${container} ${grid} gap-y-14 py-section`}>
-              <div data-reveal className={`${colLeft} reveal-fade`}>
+              <div className={colLeft}>
                 <h2 id="tarjous" className="scroll-mt-section text-title text-white">
                   Pyydä tarjous kuntotutkimuksesta
                 </h2>
@@ -165,7 +165,7 @@ export default function KuntotutkimuksetPage() {
                 </p>
               </div>
 
-              <div data-reveal className={`${colRight} reveal-fade lg:pt-3`}>
+              <div className={`${colRight} lg:pt-3`}>
                 <ContactForm defaultTopic="kuntotutkimus" />
               </div>
             </div>

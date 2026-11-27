@@ -29,7 +29,7 @@ const fallback = `Voit myös soittaa numeroon ${company.phone} tai lähettää s
 
 // Set on the ink surface: a tonal plate with a single edge along the bottom.
 const fieldClass =
-  "block min-h-[52px] w-full border-0 border-b border-rule-field bg-ink-800 px-4 py-3 text-[1.0625rem] leading-[1.6] text-white transition-colors duration-quick hover:border-mist focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-light";
+  "block min-h-[52px] w-full border-0 border-b border-rule-field bg-ink-800 px-4 py-3 text-[1.0625rem] leading-[1.6] text-white transition-colors duration-quick hover:border-mist focus:border-brand-light focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-light";
 
 const errorId = "contact-form-error";
 
@@ -64,8 +64,10 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: ContactTopic }) {
       event.preventDefault();
 
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      // Focus first: anything around the form settles before the scroll
+      // target is measured.
       select.focus({ preventScroll: true });
+      form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     }
 
     window.addEventListener(quoteEvent, takeTopic);
@@ -271,7 +273,7 @@ function Field({
         {required && <span className="font-normal text-mist-dim"> (pakollinen)</span>}
       </span>
       {hint && <span className="mt-0.5 block text-small text-mist-dim">{hint}</span>}
-      <span className="field-edge mt-2.5 block">{children}</span>
+      <span className="mt-2.5 block">{children}</span>
     </label>
   );
 }

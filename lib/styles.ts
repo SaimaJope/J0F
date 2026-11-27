@@ -21,12 +21,21 @@ export const buttonOutline = `${button} border border-white/40 text-white hover:
 const link = "group draw-line font-medium";
 
 export const linkOnInk = `${link} text-white [--line-hover:theme(colors.white)] [--line:theme(colors.brand.light)]`;
-export const linkOnWhite = `${link} text-ink [--line-hover:theme(colors.ink.DEFAULT)] [--line:theme(colors.brand.DEFAULT)]`;
+// On white the text turns teal and a deeper teal draws over the resting line.
+export const linkOnWhite = `${link} text-ink hover:text-brand focus-visible:text-brand [--line-hover:#0a4d5b] [--line:theme(colors.brand.DEFAULT)]`;
+
+// A transparent ::before widens a small text link's touch target to about
+// 44px without moving the text. Use hitList where links are stacked closely.
+export const hitArea = "relative before:absolute before:-inset-x-1 before:-inset-y-[10px] before:content-['']";
+const hitList = "relative before:absolute before:-inset-x-1 before:-inset-y-1 before:content-['']";
 
 // Plain links in running lists (header, footer, contact rows): no resting
 // line, the tint line draws in on hover.
-export const quietOnInk =
-  "draw-line [--line-hover:theme(colors.brand.light)] [--line-offset:6px] hover:text-white";
+const quiet = "draw-line [--line-hover:theme(colors.brand.light)] [--line-offset:6px] hover:text-white";
+export const quietOnInk = `${quiet} ${hitArea}`;
+// The same, in the footer's tight lists: the targets meet halfway across the
+// gap instead of overlapping.
+export const quietOnInkList = `${quiet} ${hitList}`;
 
 // Section title on white. A touch heavier than on ink, where light type on a
 // dark ground already reads stronger.

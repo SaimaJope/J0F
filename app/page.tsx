@@ -11,6 +11,7 @@ import {
   colRight,
   container,
   grid,
+  hitArea,
   linkOnInk,
   linkOnWhite,
   quietOnInk,
@@ -98,7 +99,7 @@ export default function Home() {
                     Pyydä tarjous
                   </a>
                   {/* A flex item is a block, so the line goes on the text. */}
-                  <a href="#palvelut" className="group font-medium text-white">
+                  <a href="#palvelut" className={`group font-medium text-white ${hitArea}`}>
                     <span className={linkOnInk}>Katso palvelut</span>
                     <Arrow direction="down" />
                   </a>
@@ -128,12 +129,12 @@ export default function Home() {
 
         <section id="palvelut">
           <div className={`${container} py-section`}>
-            <h2 data-reveal className={`${titleOnWhite} reveal-fade`}>
+            <h2 className={titleOnWhite}>
               Sähkölaitteistojen kuntotutkimukset
             </h2>
 
             <div className={`${grid} mt-8 gap-y-6 lg:mt-14`}>
-              <p data-reveal className={`${colLeft} reveal-fade text-lead`}>
+              <p className={`${colLeft} text-lead`}>
                 <strong className="font-semibold text-ink">
                   Mitä kiinteistön sähköjärjestelmässä pitää korjata nyt, ja mitä voi
                   suunnitella myöhemmäksi?
@@ -141,7 +142,7 @@ export default function Home() {
                 JOB Future Oy tutkii sähkölaitteiston kunnon ja antaa selkeät suositukset
                 kunnossapidon, korjausten ja investointien suunnitteluun.
               </p>
-              <div data-reveal className={`${colRight} reveal-fade lg:pt-1`}>
+              <div className={`${colRight} lg:pt-1`}>
                 <p>
                   <strong className="font-semibold text-ink">
                     JOB Future Oy on SETI Oy:n hyväksymä sähkölaitteiston
@@ -175,7 +176,7 @@ export default function Home() {
         </section>
 
         <section className={`${container} pb-section`}>
-          <h2 data-reveal className={`${titleOnWhite} reveal-fade`}>
+          <h2 className={titleOnWhite}>
             Muut palvelut
           </h2>
           <ul className="mt-10 border-b border-rule lg:mt-14">
@@ -186,8 +187,8 @@ export default function Home() {
                 className={`${grid} service-row hair gap-y-3 border-t py-8 first:[--hair:theme(colors.ink.DEFAULT)] lg:gap-y-0 lg:py-10`}
               >
                 <div className={colLeft}>
-                  {/* The link's ::after covers the whole row, so nothing between
-                      it and the <li> may carry a transform. */}
+                  {/* From lg the link's ::after covers the whole row, so nothing
+                      between it and the <li> may carry a transform. */}
                   <h3 className="max-w-[26em] text-heading font-medium text-ink">
                     <a
                       href="#yhteys"
@@ -209,21 +210,33 @@ export default function Home() {
                     </span>
                   </span>
                 </div>
-                <p className={`${colRight} reveal-fade [--d:60ms]`}>{service.description}</p>
-                <span
-                  id={`palvelu-${index}`}
-                  className="reveal-fade text-small font-medium text-brand [--d:120ms] lg:hidden"
+                {/* Above the row's link overlay, so the text can be selected. */}
+                <p className={`${colRight} reveal-fade relative z-[2] [--d:60ms]`}>
+                  {service.description}
+                </p>
+                {/* Phones and tablets: a second way in for touch, hidden from
+                    assistive technology, which hears the description below
+                    on the title link instead. */}
+                <a
+                  href="#yhteys"
+                  data-quote-topic={service.topic}
+                  tabIndex={-1}
+                  aria-hidden
+                  className={`reveal-fade justify-self-start text-small font-medium text-brand [--d:120ms] lg:hidden ${hitArea}`}
                 >
                   <span className="service-cta inline-block">
                     Pyydä tarjous
                     <Arrow direction="down" />
                   </span>
+                </a>
+                <span id={`palvelu-${index}`} hidden>
+                  Pyydä tarjous
                 </span>
               </li>
             ))}
           </ul>
           <div className={`${grid} mt-8`}>
-            <p data-reveal className={`${colRight} reveal-fade text-small text-muted`}>
+            <p className={`${colRight} text-small text-muted`}>
               Kaikki palvelut ja toimitukset toteutetaan erillisen tarjouksen perusteella.
             </p>
           </div>
@@ -231,7 +244,7 @@ export default function Home() {
 
         <section id="yhteys" className="on-ink bg-ink-900 text-mist">
           <div className={`${container} ${grid} gap-y-16 py-section`}>
-            <div data-reveal className={`${colLeft} reveal-fade`}>
+            <div className={colLeft}>
               <h2 className="text-title text-white">Pyydä tarjous</h2>
               <p className="mt-6 max-w-[30em] text-lead">
                 Kerro lyhyesti kohteesta, palvelutarpeesta tai tarvikkeista, niin teemme
@@ -239,7 +252,7 @@ export default function Home() {
               </p>
               <ContactDetails className="mt-12 max-w-[491px] lg:mt-16" />
             </div>
-            <div data-reveal className={`${colRight} reveal-fade lg:pt-3`}>
+            <div className={`${colRight} lg:pt-3`}>
               <ContactForm />
             </div>
           </div>

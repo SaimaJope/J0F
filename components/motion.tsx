@@ -7,8 +7,9 @@ import { quoteEvent } from "./contact-form";
 //
 // - Header: sets data-scrolled on <html> once the page has moved, which gives
 //   the sticky header its bottom hairline.
-// - Reveal: elements marked data-reveal that start below the first screen are
-//   held back (.reveal-wait) and released as they scroll into view. Nothing is
+// - Reveal: list items marked data-reveal that start below the first screen
+//   are held back (.reveal-wait) and released just before they scroll into
+//   view, so nothing on screen is ever left waiting. Nothing is
 //   hidden before this runs, so without JavaScript, before hydration or with
 //   reduced motion everything is simply there.
 // - Quote shortcut: a click on a link with data-quote-topic asks the contact
@@ -35,7 +36,9 @@ export function Motion() {
 
     if (!reduce && "IntersectionObserver" in window) {
       const release = (element: HTMLElement, index: number) => {
-        element.style.setProperty("--i", String(index));
+        // A short stagger for items that arrive together, capped so a long
+        // batch never keeps the last one waiting.
+        element.style.setProperty("--i", String(Math.min(index, 4)));
         element.classList.remove("reveal-wait");
         observer?.unobserve(element);
       };
@@ -51,7 +54,7 @@ export function Motion() {
             )
             .forEach((entry, index) => release(entry.target as HTMLElement, index));
         },
-        { rootMargin: "0px 0px -8% 0px" }
+        { rootMargin: "0px 0px 10% 0px", threshold: 0 }
       );
 
       for (const element of document.querySelectorAll<HTMLElement>("[data-reveal]")) {

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { company } from "../lib/company";
-import { colLeft, container, grid, quietOnInk } from "../lib/styles";
+import { colLeft, container, grid, quietOnInkList } from "../lib/styles";
 import { NavLink } from "./nav-link";
 
 export function SiteFooter({ home = false }: { home?: boolean }) {
@@ -27,12 +27,12 @@ export function SiteFooter({ home = false }: { home?: boolean }) {
 
         <div className="lg:col-span-2 lg:col-start-8 lg:pt-1.5">
           <p>
-            <a href={company.phoneHref} className={`${quietOnInk} tabular-nums text-mist`}>
+            <a href={company.phoneHref} className={`${quietOnInkList} tabular-nums text-mist`}>
               {company.phone}
             </a>
           </p>
           <p className="mt-2">
-            <a href={company.emailHref} className={`${quietOnInk} text-mist`}>
+            <a href={company.emailHref} className={`${quietOnInkList} text-mist`}>
               {company.email}
             </a>
           </p>
@@ -41,17 +41,17 @@ export function SiteFooter({ home = false }: { home?: boolean }) {
         <nav aria-label="Alavalikko" className="lg:col-span-3 lg:col-start-10 lg:pt-1.5">
           <ul className="space-y-2">
             <li>
-              <NavLink href="/#palvelut" home={home} className={`${quietOnInk} text-mist`}>
+              <NavLink href="/#palvelut" home={home} className={`${quietOnInkList} text-mist`}>
                 Palvelut
               </NavLink>
             </li>
             <li>
-              <Link href="/kuntotutkimukset" className={`${quietOnInk} text-mist`}>
+              <Link href="/kuntotutkimukset" className={`${quietOnInkList} text-mist`}>
                 Sähkölaitteistojen kuntotutkimukset
               </Link>
             </li>
             <li>
-              <NavLink href="/#yhteys" home={home} className={`${quietOnInk} text-mist`}>
+              <NavLink href="/#yhteys" home={home} className={`${quietOnInkList} text-mist`}>
                 Pyydä tarjous
               </NavLink>
             </li>
