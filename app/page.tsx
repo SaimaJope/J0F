@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Arrow } from "../components/arrow";
 import { ContactDetails } from "../components/contact-details";
 import { ContactForm, type ContactTopic } from "../components/contact-form";
+import { InkBackdrop } from "../components/ink-backdrop";
 import { SiteFooter } from "../components/site-footer";
 import { SiteHeader } from "../components/site-header";
 import { company } from "../lib/company";
@@ -70,8 +71,9 @@ export default function Home() {
       <SiteHeader home />
 
       <main id="sisalto">
-        <section className="on-ink bg-ink-900 text-mist">
-          <div className={`${container} pb-section-sm pt-section-sm lg:pt-24`}>
+        <section className="on-ink relative isolate overflow-hidden bg-ink-900 text-mist">
+          <InkBackdrop />
+          <div className={`${container} relative z-[1] pb-section-sm pt-section-sm lg:pt-24`}>
             <h1 className="max-w-[1016px] text-display text-white lg:text-display-lg">
               <span className="enter-line">
                 <span>Sähkö-, tele-, LVI-</span>
@@ -242,8 +244,9 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="yhteys" className="on-ink bg-ink-900 text-mist">
-          <div className={`${container} ${grid} gap-y-16 py-section`}>
+        <section id="yhteys" className="on-ink relative isolate overflow-hidden bg-ink-900 text-mist">
+          <InkBackdrop layout="contact" />
+          <div className={`${container} ${grid} relative z-[1] gap-y-16 py-section`}>
             <div className={colLeft}>
               <h2 className="text-title text-white">Pyydä tarjous</h2>
               <p className="mt-6 max-w-[30em] text-lead">

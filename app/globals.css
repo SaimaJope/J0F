@@ -246,6 +246,65 @@ html[data-scrolled] .site-header {
   border-bottom-color: rgba(255, 255, 255, 0.14);
 }
 
+/* Ink backdrop (components/ink-backdrop.tsx): field lines behind the
+   content of an ink section. The glow below is the whole effect before
+   hydration, without JavaScript and while the canvas fades in over it. The
+   hero fades out towards the header, so at the top of the page the two
+   still read as one surface; contact sections fade at both edges. */
+.ink-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 34% 52% at 77% 28%, rgba(15, 105, 124, 0.34), rgba(15, 105, 124, 0) 72%),
+    radial-gradient(ellipse 26% 40% at 100% 64%, rgba(127, 200, 214, 0.08), rgba(127, 200, 214, 0) 70%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 150px);
+  mask-image: linear-gradient(to bottom, transparent, #000 150px);
+}
+
+.ink-backdrop--contact {
+  background:
+    radial-gradient(ellipse 36% 46% at 30% 88%, rgba(15, 105, 124, 0.32), rgba(15, 105, 124, 0) 72%),
+    radial-gradient(ellipse 14% 38% at 54% 22%, rgba(127, 200, 214, 0.06), rgba(127, 200, 214, 0) 70%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 64px, #000 calc(100% - 96px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 64px, #000 calc(100% - 96px), transparent);
+}
+
+@media (max-width: 899px) {
+  .ink-backdrop {
+    background: radial-gradient(ellipse 70% 30% at 92% 10%, rgba(15, 105, 124, 0.34), rgba(15, 105, 124, 0) 72%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 72px);
+    mask-image: linear-gradient(to bottom, transparent, #000 72px);
+  }
+
+  .ink-backdrop--contact {
+    background: radial-gradient(ellipse 70% 18% at 94% 6%, rgba(15, 105, 124, 0.3), rgba(15, 105, 124, 0) 72%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 60px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 60px), transparent);
+  }
+}
+
+/* The field: two canvases (strands, lights), quiet behind the text. */
+.ink-backdrop__field {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 2400ms var(--ease);
+}
+
+.ink-backdrop[data-ready] .ink-backdrop__field {
+  opacity: 1;
+}
+
+.ink-backdrop__field canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* Display headings are set line by line so each line can rise from its own
    mask. Each line is an inline box, so the heading still wraps as plain text
    would; a line only breaks inside itself when it does not fit. */
