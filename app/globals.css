@@ -246,6 +246,101 @@ html[data-scrolled] .site-header {
   border-bottom-color: rgba(255, 255, 255, 0.14);
 }
 
+/* Light across a grid (components/ink-backdrop.tsx). Behind the content of
+   an ink section. Until the canvas has drawn, and wherever WebGL is not
+   available, the same idea in CSS: a still band of light toward the right
+   and the hairline grid showing only inside it. The canvas fades in over it.
+   It cannot see where the text is, so it stays dim enough everywhere for
+   #93a7ab text to keep 4.5:1. */
+.ink-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.ink-backdrop::before,
+.ink-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%);
+}
+
+.ink-backdrop::before {
+  background:
+    var(--spill, linear-gradient(transparent, transparent)),
+    radial-gradient(55% 45% at 102% -4%, rgba(15, 105, 124, 0.16), transparent 72%),
+    linear-gradient(
+      119deg,
+      transparent 45%,
+      rgba(15, 105, 124, 0.06) 55%,
+      rgba(15, 105, 124, 0.16) 64.5%,
+      rgba(42, 134, 152, 0.2) 67%,
+      rgba(15, 105, 124, 0.05) 69.5%,
+      transparent 72%,
+      rgba(15, 105, 124, 0.07) 77%,
+      rgba(58, 146, 164, 0.17) 79.8%,
+      transparent 82%
+    );
+}
+
+.ink-backdrop::after {
+  background-image:
+    linear-gradient(to right, rgba(127, 200, 214, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(127, 200, 214, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-position: 50% 0;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%),
+    linear-gradient(119deg, transparent 57%, #000 66.5%, rgba(0, 0, 0, 0.3) 72%, #000 79.8%, transparent 84%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%),
+    linear-gradient(119deg, transparent 57%, #000 66.5%, rgba(0, 0, 0, 0.3) 72%, #000 79.8%, transparent 84%);
+  mask-composite: intersect;
+}
+
+.ink-backdrop[data-variant="contact"] {
+  --fade-top: 40px;
+  --fade-bottom: 120px;
+}
+
+/* In the hero only large white type shares the top right corner with the
+   light, so it may be brighter there. */
+.ink-backdrop[data-variant="hero"] {
+  --spill: radial-gradient(48% 38% at 100% 0%, rgba(15, 105, 124, 0.3), transparent 75%);
+}
+
+/* The form sits in the light's path here. */
+.ink-backdrop[data-variant="contact"]::before,
+.ink-backdrop[data-variant="contact"]::after {
+  opacity: 0.6;
+}
+
+@media (max-width: 639px) {
+  .ink-backdrop::after {
+    background-size: 40px 40px;
+  }
+}
+
+.ink-backdrop-canvas {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1800ms var(--ease) 200ms;
+}
+
+.ink-backdrop[data-ready] .ink-backdrop-canvas {
+  opacity: 1;
+}
+
 /* Display headings are set line by line so each line can rise from its own
    mask. Each line is an inline box, so the heading still wraps as plain text
    would; a line only breaks inside itself when it does not fit. */

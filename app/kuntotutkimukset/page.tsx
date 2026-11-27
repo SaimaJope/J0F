@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ContactForm } from "../../components/contact-form";
+import { InkBackdrop } from "../../components/ink-backdrop";
 import { SiteFooter } from "../../components/site-footer";
 import { SiteHeader } from "../../components/site-header";
 import { company } from "../../lib/company";
@@ -38,8 +39,9 @@ export default function KuntotutkimuksetPage() {
 
       <main id="sisalto">
         <article>
-          <div className="on-ink bg-ink-900 text-mist">
-            <div className={`${container} pb-section-sm pt-section-sm lg:pt-24`}>
+          <div className="on-ink relative isolate overflow-hidden bg-ink-900 text-mist">
+            <InkBackdrop variant="hero" />
+            <div className={`${container} relative pb-section-sm pt-section-sm lg:pt-24`}>
               <h1 className="text-display text-white lg:text-display-lg">
                 <span className="enter-line">
                   <span>Sähkölaitteistojen</span>
@@ -52,7 +54,7 @@ export default function KuntotutkimuksetPage() {
               <div
                 className={`${grid} hair enter-rule mt-12 gap-y-14 border-t pt-8 [--hair:theme(colors.rule.dark)] sm:mt-16 sm:pt-10`}
               >
-                <div className={`${colLeft} enter-fade`}>
+                <div data-quiet className={`${colLeft} enter-fade`}>
                   <p className="max-w-[36em] text-lead">
                     <strong className="font-semibold text-white">
                       Mitä kiinteistön sähköjärjestelmässä pitää korjata nyt, ja mitä voi
@@ -72,6 +74,7 @@ export default function KuntotutkimuksetPage() {
                 </div>
 
                 <aside
+                  data-quiet
                   aria-label="Yhteystiedot"
                   className={`${colRight} enter-fade [--delay:300ms]`}
                 >
@@ -141,9 +144,10 @@ export default function KuntotutkimuksetPage() {
             </div>
           </div>
 
-          <div className="on-ink bg-ink-900 text-mist">
-            <div className={`${container} ${grid} gap-y-14 py-section`}>
-              <div className={colLeft}>
+          <div className="on-ink relative isolate overflow-hidden bg-ink-900 text-mist">
+            <InkBackdrop variant="contact" />
+            <div className={`${container} ${grid} relative gap-y-14 py-section`}>
+              <div data-quiet className={colLeft}>
                 <h2 id="tarjous" className="scroll-mt-section text-title text-white">
                   Pyydä tarjous kuntotutkimuksesta
                 </h2>
@@ -165,7 +169,7 @@ export default function KuntotutkimuksetPage() {
                 </p>
               </div>
 
-              <div className={`${colRight} lg:pt-3`}>
+              <div data-quiet className={`${colRight} lg:pt-3`}>
                 <ContactForm defaultTopic="kuntotutkimus" />
               </div>
             </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Arrow } from "../components/arrow";
 import { ContactDetails } from "../components/contact-details";
 import { ContactForm, type ContactTopic } from "../components/contact-form";
+import { InkBackdrop } from "../components/ink-backdrop";
 import { SiteFooter } from "../components/site-footer";
 import { SiteHeader } from "../components/site-header";
 import { company } from "../lib/company";
@@ -70,8 +71,9 @@ export default function Home() {
       <SiteHeader home />
 
       <main id="sisalto">
-        <section className="on-ink bg-ink-900 text-mist">
-          <div className={`${container} pb-section-sm pt-section-sm lg:pt-24`}>
+        <section className="on-ink relative isolate overflow-hidden bg-ink-900 text-mist">
+          <InkBackdrop variant="hero" />
+          <div className={`${container} relative pb-section-sm pt-section-sm lg:pt-24`}>
             <h1 className="max-w-[1016px] text-display text-white lg:text-display-lg">
               <span className="enter-line">
                 <span>Sähkö-, tele-, LVI-</span>
@@ -88,13 +90,13 @@ export default function Home() {
               className={`${grid} hair enter-rule mt-12 gap-y-14 border-t pt-8 [--hair:theme(colors.rule.dark)] sm:mt-16 sm:pt-10`}
             >
               <div className={`${colLeft} enter-fade`}>
-                <p className="max-w-[36em] text-lead [text-wrap:balance]">
+                <p data-quiet className="max-w-[36em] text-lead [text-wrap:balance]">
                   Teemme sähkölaitteistojen kuntotutkimuksia ja kaapelitutkauksia sekä
                   konsultoimme sähkö- ja telejärjestelmiin liittyvissä kysymyksissä. Myymme
                   LVI- ja sähkötarvikkeita, ilmalämpöpumppuja ja jäähdytyslaitteita. Teemme
                   myös pienimuotoisia suunnittelu-, korjaus- ja asennustöitä.
                 </p>
-                <div className="mt-10 flex flex-wrap items-center gap-x-9 gap-y-5">
+                <div data-quiet className="mt-10 flex flex-wrap items-center gap-x-9 gap-y-5">
                   <a href="#yhteys" className={buttonOnInk}>
                     Pyydä tarjous
                   </a>
@@ -106,7 +108,11 @@ export default function Home() {
                 </div>
               </div>
 
-              <aside aria-label="Yhteystiedot" className={`${colRight} enter-fade [--delay:300ms]`}>
+              <aside
+                data-quiet
+                aria-label="Yhteystiedot"
+                className={`${colRight} enter-fade [--delay:300ms]`}
+              >
                 <p className="font-medium text-white">{company.contactPerson}</p>
                 <p className="text-mist-dim">{company.contactTitle}</p>
                 <p className="mt-6">
@@ -242,9 +248,10 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="yhteys" className="on-ink bg-ink-900 text-mist">
-          <div className={`${container} ${grid} gap-y-16 py-section`}>
-            <div className={colLeft}>
+        <section id="yhteys" className="on-ink relative isolate overflow-hidden bg-ink-900 text-mist">
+          <InkBackdrop variant="contact" />
+          <div className={`${container} ${grid} relative gap-y-16 py-section`}>
+            <div data-quiet className={colLeft}>
               <h2 className="text-title text-white">Pyydä tarjous</h2>
               <p className="mt-6 max-w-[30em] text-lead">
                 Kerro lyhyesti kohteesta, palvelutarpeesta tai tarvikkeista, niin teemme
@@ -252,7 +259,7 @@ export default function Home() {
               </p>
               <ContactDetails className="mt-12 max-w-[491px] lg:mt-16" />
             </div>
-            <div className={`${colRight} lg:pt-3`}>
+            <div data-quiet className={`${colRight} lg:pt-3`}>
               <ContactForm />
             </div>
           </div>
