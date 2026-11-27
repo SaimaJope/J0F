@@ -19,7 +19,7 @@ function pool(): Pool {
       max: 4,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
-      statement_timeout: 10_000,
+      statement_timeout: 5_000,
       application_name: "jobfuture-stats"
     });
     // An idle client losing its connection must not crash the process.
@@ -42,6 +42,10 @@ const schemaSql = `
   CREATE TABLE IF NOT EXISTS stats_salts (
     day  date PRIMARY KEY,
     salt text NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS stats_sessions (
+    id      text        PRIMARY KEY,
+    expires timestamptz NOT NULL
   );
 `;
 

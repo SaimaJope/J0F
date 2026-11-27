@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { Suspense } from "react";
 import { company } from "../../lib/company";
 import { databaseConfigured } from "../../lib/stats/db";
-import { getReport, type Report } from "../../lib/stats/report";
+import { getReport, type Report as StatsReport } from "../../lib/stats/report";
 import { SESSION_COOKIE, statsPassword, verifySession } from "../../lib/stats/session";
-import { buttonOutline, container, quietOnInk } from "../../lib/styles";
+import { buttonOnInk, buttonOutline, container, quietOnInk } from "../../lib/styles";
 import { logout } from "./actions";
 import { Dashboard } from "./dashboard";
+import { Bar, Notice } from "./frame";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -19,51 +20,46 @@ export const metadata: Metadata = {
   alternates: { canonical: "/tilastot" }
 };
 
-function Brand() {
+/** The ink band that stands in for the figures while they cannot be shown. */
+function StatusBand({ children }: { children: React.ReactNode }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-3 text-white">
-      <Image
-        src="/logo-white.png"
-        alt=""
-        width={28}
-        height={28}
-        priority
-        className="h-[26px] w-[26px] object-contain lg:h-7 lg:w-7"
-      />
-      <span className="text-[1.0625rem] font-medium tracking-[-0.015em]">{company.name}</span>
-    </Link>
-  );
-}
-
-function Bar({ children }: { children?: React.ReactNode }) {
-  return (
-    <header className="on-ink border-b border-rule-dark bg-ink-900">
-      <div className={`${container} flex h-14 items-center justify-between gap-6 lg:h-header`}>
-        <Brand />
+    <section className="on-ink flex-1 bg-ink-900 text-mist">
+      <div className={`${container} py-section-sm`}>
+        <h1 className="text-title text-white">Kävijätilastot</h1>
         {children}
       </div>
-    </header>
+    </section>
   );
 }
 
-/** The ink screen behind the sign-in and the notices. */
-function Notice({ title, children }: { title: string; children: React.ReactNode }) {
+function Failed() {
   return (
-    <div className="on-ink flex min-h-dvh flex-col bg-ink-900 text-mist">
-      <Bar />
-      <main id="sisalto" className={`${container} flex flex-1 flex-col py-section-sm`}>
-        <div className="w-full max-w-[420px] lg:mt-8">
-          <h1 className="text-title text-white">{title}</h1>
-          {children}
-        </div>
-      </main>
-      <footer className={`${container} pb-10 text-small text-mist-dim`}>
-        <Link href="/" className={quietOnInk}>
-          Takaisin etusivulle
-        </Link>
-      </footer>
-    </div>
+    <>
+      <p className="mt-6 max-w-[34em] text-lead">
+        Tilastoja ei saatu juuri nyt haettua. Yritä hetken päästä uudelleen.
+      </p>
+      <a href="/tilastot" className={`${buttonOnInk} mt-8`}>
+        Yritä uudelleen
+      </a>
+    </>
   );
+}
+
+// Fetched inside a Suspense boundary, so the page answers at once and says
+// that the figures are on their way.
+async function Report() {
+  let report: StatsReport;
+  try {
+    report = await getReport();
+  } catch (error) {
+    console.error("[stats] Could not load the report:", (error as Error).message);
+    return (
+      <StatusBand>
+        <Failed />
+      </StatusBand>
+    );
+  }
+  return <Dashboard report={report} />;
 }
 
 export default async function StatsPage() {
@@ -77,24 +73,22 @@ export default async function StatsPage() {
   }
 
   const jar = await cookies();
-  if (!verifySession(jar.get(SESSION_COOKIE)?.value, password)) {
+  let signedIn = false;
+  let failed = false;
+  try {
+    signedIn = await verifySession(jar.get(SESSION_COOKIE)?.value, password);
+  } catch (error) {
+    // A signed cookie, but the database could not confirm it.
+    console.error("[stats] Could not check the session:", (error as Error).message);
+    failed = true;
+  }
+  if (!signedIn && !failed) {
     return (
       <Notice title="Kävijätilastot">
         <p className="mt-6 text-lead">Kirjaudu sisään nähdäksesi sivuston kävijämäärät.</p>
         <LoginForm />
       </Notice>
     );
-  }
-
-  let report: Report | null = null;
-  let failed = false;
-  if (databaseConfigured()) {
-    try {
-      report = await getReport();
-    } catch (error) {
-      console.error("[stats] Could not load the report:", (error as Error).message);
-      failed = true;
-    }
   }
 
   return (
@@ -107,20 +101,29 @@ export default async function StatsPage() {
         </form>
       </Bar>
 
-      <main id="sisalto" className="flex-1">
-        {report ? (
-          <Dashboard report={report} />
+      <main id="sisalto" className="flex flex-1 flex-col">
+        {failed ? (
+          <StatusBand>
+            <Failed />
+          </StatusBand>
+        ) : databaseConfigured() ? (
+          <Suspense
+            fallback={
+              <StatusBand>
+                <p role="status" className="mt-6 max-w-[34em] text-lead">
+                  Haetaan tilastoja…
+                </p>
+              </StatusBand>
+            }
+          >
+            <Report />
+          </Suspense>
         ) : (
-          <section className="on-ink bg-ink-900 text-mist">
-            <div className={`${container} py-section-sm`}>
-              <h1 className="text-title text-white">Kävijätilastot</h1>
-              <p className="mt-6 max-w-[34em] text-lead">
-                {failed
-                  ? "Tilastoja ei saatu juuri nyt haettua. Yritä hetken päästä uudelleen."
-                  : "Tietokantaa ei ole määritetty, joten kävijöitä ei tilastoida."}
-              </p>
-            </div>
-          </section>
+          <StatusBand>
+            <p className="mt-6 max-w-[34em] text-lead">
+              Tietokantaa ei ole määritetty, joten kävijöitä ei tilastoida.
+            </p>
+          </StatusBand>
         )}
       </main>
 

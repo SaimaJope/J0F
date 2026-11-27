@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { deviceClass, isBot, normalizePath, referrerHost } from "../../../lib/stats/classify";
 import { databaseConfigured } from "../../../lib/stats/db";
-import { WindowLimiter, clientIp } from "../../../lib/stats/limiter";
+import { WindowLimiter, clientIp, limitKey } from "../../../lib/stats/limiter";
 import { recordPageView } from "../../../lib/stats/record";
 import { NO_TRACK_COOKIE } from "../../../lib/stats/session";
+import { helsinkiDate } from "../../../lib/stats/time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,11 +15,36 @@ const MAX_BODY = 2048;
 // A person reads a page or two a minute. 20 views a minute from one address
 // is far beyond that, and caps what a script can add from it.
 const perIp = new WindowLimiter(20, 60_000);
-// X-Forwarded-For can be forged, so a script could pose as many addresses.
-// This ceiling bounds the damage at a level the site never reaches by itself.
-const overall = new WindowLimiter(300, 60_000);
+// Protects the database, far above anything the site sees by itself. Taken
+// only after the per-address limit, so one source cannot use it all up.
+const overall = new WindowLimiter(1200, 60_000);
+
+// One address rarely brings many different browsers in a day: a household or
+// an office, a few phones behind one mobile operator address. Past this many,
+// a new browser from the same address is not counted that day, so a script
+// cannot invent hundreds of visitors by changing its user agent.
+const MAX_BROWSERS_PER_ADDRESS = 10;
+const browsersToday = { day: "", seen: new Set<string>(), perAddress: new Map<string, number>() };
+
+function newBrowserAllowed(ip: string, userAgent: string): boolean {
+  const day = helsinkiDate();
+  if (browsersToday.day !== day || browsersToday.seen.size > 100_000) {
+    browsersToday.day = day;
+    browsersToday.seen.clear();
+    browsersToday.perAddress.clear();
+  }
+  // Kept only in memory and only as a hash, and forgotten at midnight.
+  const key = createHash("sha256").update(`${ip}\n${userAgent}`).digest("base64url").slice(0, 22);
+  if (browsersToday.seen.has(key)) return true;
+  const count = browsersToday.perAddress.get(ip) ?? 0;
+  if (count >= MAX_BROWSERS_PER_ADDRESS) return false;
+  browsersToday.perAddress.set(ip, count + 1);
+  browsersToday.seen.add(key);
+  return true;
+}
 
 let lastError = 0;
+let lastFlood = 0;
 
 // Always the same quick, empty answer: a beacon has nothing to read and a
 // prober learns nothing from it.
@@ -53,7 +80,16 @@ export async function POST(request: Request) {
     if (!path) return done();
 
     const ip = clientIp(headers);
-    if (!perIp.take(ip) || !overall.take("all")) return done();
+    const key = limitKey(ip);
+    if (!perIp.take(key)) return done();
+    if (!overall.take("all")) {
+      if (Date.now() - lastFlood > 10 * 60_000) {
+        lastFlood = Date.now();
+        console.warn("[stats] Over 1200 page views a minute; the rest of this minute is not counted.");
+      }
+      return done();
+    }
+    if (!newBrowserAllowed(key, userAgent)) return done();
 
     const host = headers.get("host");
     const view = {
@@ -94,10 +130,29 @@ function hostOf(url: string | null): string | null {
   }
 }
 
+/**
+ * Whether this browser always sends Sec-Fetch-Site: Chrome and Edge since 76,
+ * Firefox since 90, Safari since 16.4. A request that claims to be one of them
+ * but lacks the header was not sent by that browser.
+ */
+function sendsFetchMetadata(userAgent: string): boolean {
+  const chrome = /(?:Chrome|Chromium)\/(\d+)\./.exec(userAgent);
+  if (chrome) return Number(chrome[1]) >= 80;
+  const firefox = /Firefox\/(\d+)\./.exec(userAgent);
+  if (firefox) return Number(firefox[1]) >= 90;
+  const safari = /Version\/(\d+)\.(\d+).*Safari\//.exec(userAgent);
+  if (safari) {
+    const [major, minor] = [Number(safari[1]), Number(safari[2])];
+    return major > 16 || (major === 16 && minor >= 4);
+  }
+  return false;
+}
+
 /** The beacon must come from a page of this site, not from another site. */
 function sameOrigin(headers: Headers): boolean {
   const site = headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return false;
+  if (!site && sendsFetchMetadata(headers.get("user-agent") ?? "")) return false;
 
   const hosts = [headers.get("host"), headers.get("x-forwarded-host")]
     .filter((value): value is string => Boolean(value))

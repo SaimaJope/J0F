@@ -4,43 +4,55 @@ import { container } from "../../lib/styles";
 import { formatNumber, formatShare, pageviewsText } from "./format";
 import { VisitsChart } from "./visits-chart";
 
-function Delta({ headline }: { headline: Headline }) {
-  const { change } = headline;
-  let text: string;
-  let tone = "text-mist-dim";
-  let arrow: "up" | "down" | null = null;
+// Below this many visitors before, a percentage says more about chance than
+// about the site, so only the earlier figure is shown.
+const MIN_FOR_PERCENT = 20;
 
-  switch (change.kind) {
-    case "up":
-    case "down":
-      text = `${change.kind === "up" ? "+" : "−"}${change.percent} % ${headline.versus}`;
-      tone = change.kind === "up" ? "text-brand-light" : "text-danger-light";
-      arrow = change.kind;
-      break;
-    case "flat":
-      text = `±0 % ${headline.versus}`;
-      break;
-    case "new":
-      text = `${headline.previousName[0].toUpperCase()}${headline.previousName.slice(1)} ei kävijöitä`;
-      break;
-    default:
-      text = `Ei kävijöitä myöskään ${headline.previousName}`;
+const capitalise = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
+// "7 päivänä" stays on one line.
+const keep = (text: string) => text.replace(/(\d) (päivä)/g, "$1\u00a0$2");
+
+function Delta({ headline }: { headline: Headline }) {
+  const { change, previousVisitors, previousName } = headline;
+
+  if (change.kind === "none") {
+    return <p className="mt-4 text-small text-mist-dim">{keep(`Ei kävijöitä myöskään ${previousName}`)}</p>;
+  }
+  if (change.kind === "new") {
+    return <p className="mt-4 text-small text-mist-dim">{keep(`${capitalise(previousName)} ei kävijöitä`)}</p>;
   }
 
-  return (
-    <p className={`mt-4 flex items-start gap-2 text-small ${tone}`}>
-      {arrow && (
-        <svg aria-hidden viewBox="0 0 12 12" className="mt-[0.42em] h-3 w-3 flex-none">
-          <path
-            d={arrow === "up" ? "M6 11V1.5M1.5 6 6 1.5 10.5 6" : "M6 1v9.5M1.5 6 6 10.5 10.5 6"}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-        </svg>
-      )}
-      <span>{text.replace(/(\d) (päivä)/g, "$1\u00a0$2")}</span>
+  const previous = (
+    <p className="text-small text-mist-dim">
+      {`${keep(capitalise(previousName))}\u00a0${formatNumber(previousVisitors)}`}
     </p>
+  );
+  if (previousVisitors < MIN_FOR_PERCENT) return <div className="mt-4">{previous}</div>;
+
+  const moved = change.kind === "up" || change.kind === "down";
+  const tone =
+    change.kind === "up" ? "text-brand-light" : change.kind === "down" ? "text-danger-light" : "text-mist";
+  return (
+    <div className="mt-4">
+      <p className={`flex items-start gap-2 text-small ${tone}`}>
+        {moved && (
+          <svg aria-hidden viewBox="0 0 12 12" className="mt-[0.42em] h-3 w-3 flex-none">
+            <path
+              d={change.kind === "up" ? "M6 11V1.5M1.5 6 6 1.5 10.5 6" : "M6 1v9.5M1.5 6 6 10.5 10.5 6"}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+          </svg>
+        )}
+        <span>
+          {moved
+            ? `${change.percent}\u00a0% ${change.kind === "up" ? "enemmän" : "vähemmän"}`
+            : "Yhtä paljon"}
+        </span>
+      </p>
+      {previous}
+    </div>
   );
 }
 
@@ -48,11 +60,15 @@ function Figure({ headline }: { headline: Headline }) {
   return (
     <div className="border-t border-rule-dark pt-5 lg:pt-6">
       <h3 className="text-small text-mist">{headline.label}</h3>
-      <p className="mt-3 text-[clamp(2.75rem,1.9rem+3.6vw,4.75rem)] font-light leading-none tracking-[-0.04em] text-white">
-        {formatNumber(headline.visitors)}
-        <span className="sr-only"> {headline.visitors === 1 ? "kävijä" : "kävijää"}</span>
+      <p className="mt-3 text-white">
+        <span className="whitespace-nowrap text-[clamp(2.75rem,1.9rem+3.6vw,4.75rem)] font-light leading-none tracking-[-0.04em]">
+          {formatNumber(headline.visitors)}
+        </span>
+        <span className="mt-2 block text-base text-mist">
+          {headline.visitors === 1 ? "kävijä" : "kävijää"}
+        </span>
       </p>
-      <p className="mt-3 text-small text-mist">{pageviewsText(headline.pageviews)}</p>
+      <p className="mt-1 text-small text-mist-dim">{pageviewsText(headline.pageviews)}</p>
       <Delta headline={headline} />
     </div>
   );
@@ -62,19 +78,22 @@ function ShareList({
   title,
   rows,
   empty,
-  detail
+  detail,
+  showShare = true
 }: {
   title: string;
   rows: Array<Share & { pageviews?: number }>;
   empty: string;
   detail?: (row: Share & { pageviews?: number }) => string;
+  /** Off where one visitor can count in several rows, so shares would not add up. */
+  showShare?: boolean;
 }) {
   const largest = Math.max(0, ...rows.map((row) => row.visitors));
 
   return (
     <section>
       <h2 className="text-heading font-medium text-ink">{title}</h2>
-      <p className="mt-1 text-small text-muted">Kävijää, viimeiset 30 päivää</p>
+      <p className="mt-1 text-small text-muted">Kävijät, viimeiset 30 päivää</p>
       {largest === 0 ? (
         <p className="mt-6 border-t border-ink pt-5 text-small text-muted">{empty}</p>
       ) : (
@@ -85,9 +104,11 @@ function ShareList({
                 <span className="min-w-0 break-words text-ink">{row.name}</span>
                 <span className="flex-none tabular-nums text-ink">
                   {formatNumber(row.visitors)}
-                  <span className="ml-3 inline-block min-w-[3.25em] text-right text-small text-muted">
-                    {formatShare(row.share)}
-                  </span>
+                  {showShare && (
+                    <span className="ml-3 inline-block min-w-[3.25em] text-right text-small text-muted">
+                      {formatShare(row.share)}
+                    </span>
+                  )}
                 </span>
               </div>
               {detail && <p className="text-small text-muted">{detail(row)}</p>}
@@ -147,6 +168,7 @@ export function Dashboard({ report }: { report: Report }) {
             rows={report.pages}
             empty="Ei vielä kävijöitä."
             detail={(row) => pageviewsText(row.pageviews ?? 0)}
+            showShare={false}
           />
           <ShareList title="Laitteet" rows={report.devices} empty="Ei vielä kävijöitä." />
         </div>

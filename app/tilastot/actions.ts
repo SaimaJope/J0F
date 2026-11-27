@@ -2,12 +2,14 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { clientIp } from "../../lib/stats/limiter";
+import { clientIp, limitKey } from "../../lib/stats/limiter";
 import {
   NO_TRACK_COOKIE,
   SESSION_COOKIE,
   clearFailures,
   createSession,
+  endSession,
+  failureBrakeMs,
   lockedFor,
   passwordMatches,
   recordFailure,
@@ -20,8 +22,13 @@ const secure = process.env.NODE_ENV === "production";
 
 function lockMessage(ms: number) {
   const seconds = Math.max(1, Math.ceil(ms / 1000));
-  return `Liian monta väärää yritystä. Yritä uudelleen ${seconds} sekunnin kuluttua.`;
+  if (seconds <= 120) {
+    return `Liian monta väärää yritystä. Yritä uudelleen ${seconds} sekunnin kuluttua.`;
+  }
+  return `Liian monta väärää yritystä. Yritä uudelleen ${Math.ceil(seconds / 60)} minuutin kuluttua.`;
 }
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Next.js already refuses server actions posted from another origin; this
 // says the same thing in our own words, together with SameSite=Lax cookies.
@@ -46,12 +53,15 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
   const list = await headers();
   if (!sameOrigin(list)) return { error: "Kirjautuminen epäonnistui. Lataa sivu uudelleen." };
 
-  const ip = clientIp(list);
+  const ip = limitKey(clientIp(list));
   const locked = lockedFor(ip);
   if (locked > 0) return { error: lockMessage(locked) };
 
   const input = String(formData.get("password") ?? "").slice(0, 500);
   if (!input) return { error: "Kirjoita salasana." };
+
+  const brake = failureBrakeMs();
+  if (brake) await pause(brake);
 
   if (!passwordMatches(input, password)) {
     recordFailure(ip);
@@ -60,7 +70,13 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
   }
 
   clearFailures(ip);
-  const session = createSession(password);
+  let session: Awaited<ReturnType<typeof createSession>>;
+  try {
+    session = await createSession(password);
+  } catch (error) {
+    console.error("[stats] Could not start a session:", (error as Error).message);
+    return { error: "Kirjautuminen ei onnistunut juuri nyt. Yritä hetken päästä uudelleen." };
+  }
   const jar = await cookies();
   jar.set(SESSION_COOKIE, session.value, {
     httpOnly: true,
@@ -84,6 +100,14 @@ export async function logout(): Promise<void> {
   const list = await headers();
   if (sameOrigin(list)) {
     const jar = await cookies();
+    const password = statsPassword();
+    if (password) {
+      try {
+        await endSession(jar.get(SESSION_COOKIE)?.value, password);
+      } catch (error) {
+        console.error("[stats] Could not end the session:", (error as Error).message);
+      }
+    }
     jar.set(SESSION_COOKIE, "", {
       httpOnly: true,
       sameSite: "lax",

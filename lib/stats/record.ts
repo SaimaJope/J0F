@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Device, TrackedPath } from "./classify";
 import { query } from "./db";
-import { addDays, helsinkiDate } from "./time";
+import { helsinkiDate } from "./time";
 
 export type PageView = {
   path: TrackedPath;
@@ -11,15 +11,20 @@ export type PageView = {
   userAgent: string;
 };
 
+/** Deletes the salts of the days before `day`; only today's is ever used. */
+export async function forgetOldSalts(day: string = helsinkiDate()): Promise<void> {
+  await query("DELETE FROM stats_salts WHERE day < $1::date", [day]);
+}
+
 // The salt of the current Helsinki day, cached for the process.
 let cachedSalt: { day: string; salt: string } | null = null;
 
 async function dailySalt(day: string): Promise<string> {
   if (cachedSalt?.day === day) return cachedSalt.salt;
 
-  // A new day: forget every salt but today's and yesterday's, so yesterday's
-  // visitor hashes can never be recomputed from an address again.
-  await query("DELETE FROM stats_salts WHERE day < $1::date", [addDays(day, -1)]);
+  // A new day: forget every earlier salt, so that yesterday's visitor hashes
+  // can never be recomputed from an address again.
+  await forgetOldSalts(day);
   await query("INSERT INTO stats_salts (day, salt) VALUES ($1::date, $2) ON CONFLICT (day) DO NOTHING", [
     day,
     randomBytes(32).toString("hex")

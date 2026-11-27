@@ -1,5 +1,6 @@
 import { sourceName, trackedPages, type Device } from "./classify";
 import { query } from "./db";
+import { forgetOldSalts } from "./record";
 import {
   addDays,
   dayBuckets,
@@ -25,7 +26,6 @@ export type Headline = {
   pageviews: number;
   previousVisitors: number;
   change: Change;
-  versus: string;
   previousName: string;
 };
 
@@ -49,6 +49,10 @@ const deviceNames: Record<Device, string> = {
   tablet: "Tabletti"
 };
 
+const otherSources = "Muut";
+/** Distinct visitors in 30 days before an unknown referrer is named. */
+const MIN_UNKNOWN_SOURCE = 3;
+
 function n(value: unknown): number {
   return Number(value ?? 0) || 0;
 }
@@ -59,6 +63,8 @@ function shares<T extends { name: string; visitors: number }>(rows: T[], total: 
 
 export async function getReport(instant: Date = new Date()): Promise<Report> {
   const now = helsinkiNow(instant);
+  // A quiet day records nothing, so old salts are dropped here as well.
+  await forgetOldSalts(helsinkiNow().date);
   const periods = headlinePeriods(now);
 
   // Headline figures: one pass, two filtered counts per window. A visitor
@@ -91,7 +97,6 @@ export async function getReport(instant: Date = new Date()): Promise<Report> {
       pageviews: n(totals[`pv${index * 2}`]),
       previousVisitors,
       change: percentChange(visitors, previousVisitors),
-      versus: period.versus,
       previousName: period.previousName
     };
   });
@@ -154,26 +159,34 @@ export async function getReport(instant: Date = new Date()): Promise<Report> {
 
   const total30 = entries.reduce((sum, row) => sum + n(row.visitors), 0);
 
+  // A host the site does not know by name is shown only once several
+  // visitors have come from it; one script cannot put its own text there.
+  const hostVisitors = new Map<string, number>();
+  for (const row of entries) {
+    hostVisitors.set(row.referrer_host, (hostVisitors.get(row.referrer_host) ?? 0) + n(row.visitors));
+  }
+
   const sourceTotals = new Map<string, number>();
   const deviceTotals = new Map<string, number>();
   for (const row of entries) {
-    const source = sourceName(row.referrer_host);
+    let source = sourceName(row.referrer_host);
+    if (source === row.referrer_host && (hostVisitors.get(row.referrer_host) ?? 0) < MIN_UNKNOWN_SOURCE) {
+      source = otherSources;
+    }
     sourceTotals.set(source, (sourceTotals.get(source) ?? 0) + n(row.visitors));
     const device = deviceNames[row.device as Device] ?? deviceNames.desktop;
     deviceTotals.set(device, (deviceTotals.get(device) ?? 0) + n(row.visitors));
   }
 
-  // Largest first; past six, the rest are folded into "Muut".
+  // Largest first; past six, the rest are folded into "Muut", which comes last.
+  const other = sourceTotals.get(otherSources) ?? 0;
+  sourceTotals.delete(otherSources);
   const ranked = [...sourceTotals]
     .map(([name, visitors]) => ({ name, visitors }))
     .sort((a, b) => b.visitors - a.visitors || a.name.localeCompare(b.name, "fi"));
-  const sources =
-    ranked.length > 6
-      ? [
-          ...ranked.slice(0, 5),
-          { name: "Muut", visitors: ranked.slice(5).reduce((sum, row) => sum + row.visitors, 0) }
-        ]
-      : ranked;
+  const named = ranked.length + (other ? 1 : 0) > 6 ? ranked.slice(0, 5) : ranked;
+  const rest = other + ranked.slice(named.length).reduce((sum, row) => sum + row.visitors, 0);
+  const sources = rest ? [...named, { name: otherSources, visitors: rest }] : named;
 
   const pages = trackedPages.map((page) => {
     const row = pageRows.find((candidate) => candidate.path === page.path);

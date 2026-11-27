@@ -98,9 +98,6 @@ export const monthNames = [
   "joulukuu"
 ];
 
-// Genitive: "lokakuun samaan aikaan"
-const monthGenitives = monthNames.map((name) => `${name}n`);
-
 // Short forms as Finnish calendars print them.
 const monthShort = [
   "tammi",
@@ -128,8 +125,9 @@ export function monthName(date: string) {
   return monthNames[ymd(date).m - 1];
 }
 
-export function monthGenitive(date: string) {
-  return monthGenitives[ymd(date).m - 1];
+/** "lokakuussa" */
+export function monthInessive(date: string) {
+  return monthName(date).replace(/u$/, "ussa");
 }
 
 export function monthShortName(date: string) {
@@ -242,9 +240,7 @@ export type Period = {
   label: string;
   current: Window;
   previous: Window;
-  /** "edelliseen 7 päivään" */
-  versus: string;
-  /** "edellisinä 7 päivänä", used when the previous period had no visitors */
+  /** "edellisinä 7 päivänä": when the previous period was */
   previousName: string;
 };
 
@@ -264,8 +260,9 @@ export function headlinePeriods(now: LocalNow): Period[] {
     previous: { from: start(addDays(today, 1 - 2 * days)), to: at(addDays(today, -days)) }
   });
 
-  // Month to date against the same stretch of the previous month. On the 31st,
-  // a 30-day previous month is counted whole.
+  // Month to date against the same stretch of the previous month. When the
+  // previous month is shorter than today's date (29th–31st), it is counted
+  // whole, and the wording says so.
   const thisMonth = monthStart(today);
   const lastMonth = addMonths(today, -1);
   const day = Number(today.slice(8, 10));
@@ -278,21 +275,18 @@ export function headlinePeriods(now: LocalNow): Period[] {
       id: "today",
       label: "Tänään",
       ...rolling(1),
-      versus: "eiliseen samaan aikaan",
       previousName: "eilen samaan aikaan"
     },
     {
       id: "week",
       label: "Viimeiset 7 päivää",
       ...rolling(7),
-      versus: "edelliseen 7 päivään",
       previousName: "edellisinä 7 päivänä"
     },
     {
       id: "days30",
       label: "Viimeiset 30 päivää",
       ...rolling(30),
-      versus: "edelliseen 30 päivään",
       previousName: "edellisinä 30 päivänä"
     },
     {
@@ -300,8 +294,10 @@ export function headlinePeriods(now: LocalNow): Period[] {
       label: "Tämä kuukausi",
       current: { from: start(thisMonth), to: stamp },
       previous: { from: start(lastMonth), to: previousMonthEnd },
-      versus: `${monthGenitive(lastMonth)} samaan aikaan`,
-      previousName: `${monthName(lastMonth).replace(/u$/, "ussa")} samaan aikaan`
+      previousName:
+        day > lastMonthDays
+          ? `koko ${monthInessive(lastMonth)}`
+          : `${monthInessive(lastMonth)} samaan aikaan`
     }
   ];
 }

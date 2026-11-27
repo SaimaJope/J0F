@@ -17,3 +17,7 @@ services:
         sync: false
       - key: STATS_PASSWORD
         sync: false
+      # Optional: see .env.example. Leave unset unless the logs show the
+      # default picks the wrong X-Forwarded-For entry.
+      - key: TRUSTED_PROXY_HOPS
+        sync: false
