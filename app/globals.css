@@ -263,14 +263,14 @@ html[data-scrolled] .site-header {
     to bottom,
     transparent,
     #000 var(--fade-top),
-    #000 calc(100% - 24px),
+    #000 calc(100% - 80px),
     transparent
   );
   mask-image: linear-gradient(
     to bottom,
     transparent,
     #000 var(--fade-top),
-    #000 calc(100% - 24px),
+    #000 calc(100% - 80px),
     transparent
   );
 }
