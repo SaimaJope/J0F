@@ -246,6 +246,83 @@ html[data-scrolled] .site-header {
   border-bottom-color: rgba(255, 255, 255, 0.14);
 }
 
+/* Ink backdrop: the circuit board behind the ink sections
+   (components/ink-backdrop.tsx). Underneath the canvases, and on its own
+   before hydration or without JavaScript, a quiet teal glow to the right
+   and a dot grid on the board's 32px points. The whole layer fades in from
+   the top edge, so at the top of the page the hero and the header stay one
+   surface. */
+.ink-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --fade-top: min(var(--fade-top-lg, 120px), 40px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top),
+    #000 calc(100% - 24px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top),
+    #000 calc(100% - 24px),
+    transparent
+  );
+}
+
+@media (min-width: 1024px) {
+  .ink-backdrop {
+    --fade-top: var(--fade-top-lg, 120px);
+  }
+}
+
+.ink-backdrop::before,
+.ink-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.ink-backdrop::before {
+  background: radial-gradient(
+    ellipse 52% 78% at 96% 72%,
+    rgba(15, 105, 124, 0.24),
+    rgba(15, 105, 124, 0.08) 55%,
+    transparent 78%
+  );
+}
+
+.ink-backdrop::after {
+  background-image: radial-gradient(circle, rgba(127, 200, 214, 0.12) 0 1px, transparent 1.25px);
+  background-size: 32px 32px;
+  background-position: -16px -16px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 90% at 100% 64%, #000 15%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 90% at 100% 64%, #000 15%, transparent 100%);
+}
+
+.ink-backdrop__board,
+.ink-backdrop canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+
+.ink-backdrop__board > svg {
+  display: block;
+}
+
+.ink-backdrop[data-ready] > .ink-backdrop__board,
+.ink-backdrop[data-ready] > canvas {
+  opacity: 1;
+  transition: opacity 1400ms var(--ease);
+}
+
 /* Display headings are set line by line so each line can rise from its own
    mask. Each line is an inline box, so the heading still wraps as plain text
    would; a line only breaks inside itself when it does not fit. */

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ContactForm } from "../../components/contact-form";
+import { InkBackdrop } from "../../components/ink-backdrop";
 import { SiteFooter } from "../../components/site-footer";
 import { SiteHeader } from "../../components/site-header";
 import { company } from "../../lib/company";
@@ -38,8 +39,9 @@ export default function KuntotutkimuksetPage() {
 
       <main id="sisalto">
         <article>
-          <div className="on-ink bg-ink-900 text-mist">
-            <div className={`${container} pb-section-sm pt-section-sm lg:pt-24`}>
+          <div className="on-ink relative overflow-hidden bg-ink-900 text-mist">
+            <InkBackdrop seed={37} />
+            <div className={`${container} relative z-[1] pb-section-sm pt-section-sm lg:pt-24`}>
               <h1 className="text-display text-white lg:text-display-lg">
                 <span className="enter-line">
                   <span>Sähkölaitteistojen</span>
@@ -141,8 +143,9 @@ export default function KuntotutkimuksetPage() {
             </div>
           </div>
 
-          <div className="on-ink bg-ink-900 text-mist">
-            <div className={`${container} ${grid} gap-y-14 py-section`}>
+          <div className="on-ink relative overflow-hidden bg-ink-900 text-mist">
+            <InkBackdrop seed={41} fadeTop={56} />
+            <div className={`${container} ${grid} relative z-[1] gap-y-14 py-section`}>
               <div className={colLeft}>
                 <h2 id="tarjous" className="scroll-mt-section text-title text-white">
                   Pyydä tarjous kuntotutkimuksesta
