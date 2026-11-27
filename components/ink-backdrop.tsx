@@ -48,17 +48,22 @@ type Shape = {
   fadeBottom: number;
   // Phase offset so two sections on one page do not look the same.
   seed: number;
-  // Moves the main band sideways, as a share of the width.
-  shift: number;
+  // Strength of the light below the hero's rule (or low in the section).
+  below: number;
 };
 
 const shapes: Record<InkBackdropVariant, Shape> = {
-  hero: { t0: 34, angle: 2.08, gain: 1, bias: 0.85, fadeTop: 140, fadeBottom: 0, seed: 0, shift: 0 },
-  // Here the main band runs down the gap between the text and the form.
-  contact: { t0: 61, angle: 1.96, gain: 0.9, bias: 0.45, fadeTop: 40, fadeBottom: 120, seed: 3.7, shift: -0.12 }
+  hero: { t0: 34, angle: 1.25, gain: 1, bias: 0.85, fadeTop: 140, fadeBottom: 0, seed: 0, below: 0.55 },
+  // The form fills the right column here, so the light comes in along the
+  // right edge and starts well below the white section above.
+  contact: { t0: 61, angle: 1.42, gain: 0.9, bias: 0.7, fadeTop: 190, fadeBottom: 120, seed: 3.7, below: 0.7 }
 };
 
-const MAX_QUIET = 10;
+// Quiet field, CSS px: a wide blur of the text blocks shapes the light, a
+// tight one holds the contrast ceiling.
+const FIELD_STEP = 8;
+const WIDE = { margin: 48, blur: 110 };
+const TIGHT = { margin: 72, blur: 28 };
 
 export function InkBackdrop({ variant = "hero" }: { variant?: InkBackdropVariant }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -109,7 +114,7 @@ void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 
 // Light, at reduced resolution. Everything that varies slowly across the
 // surface happens here, at a quarter of the pixels: the bands, the pointer,
-// the quiet areas and the contrast ceiling.
+// the quiet field and the contrast ceiling.
 // r: weight of the deep teal, g: weight of the light tint (x2),
 // b: how strongly the grid catches the light.
 const lightSource = `${head}
@@ -117,33 +122,36 @@ uniform vec2 uRes;
 uniform vec2 uSize;
 uniform float uTime;
 uniform vec3 uPointer;
-uniform vec4 uQuiet[${MAX_QUIET}];
+uniform sampler2D uField; // r: wide quiet field, g: tight quiet field
 uniform vec4 uShape;   // angle, gain, bias, seed
 uniform vec3 uFade;    // top, bottom, quiet level
+uniform vec3 uFall;    // the light falls off between these heights (CSS px), to this level
 uniform vec2 uCap;     // luminance ceiling: anywhere, behind quiet text
-uniform float uShift;  // sideways offset of the main band
+uniform vec4 uAnchor;  // main blade: x, y (CSS px), drift (px), offset of the thin blade (px)
+uniform vec3 uUpper;   // broad blade: x, y (CSS px), drift (px)
 
 const vec3 ink = vec3(8.0, 35.0, 42.0) / 255.0;  // #08232a
 const vec3 deep = vec3(0.059, 0.412, 0.486);     // #0f697c
 const vec3 tint = vec3(0.498, 0.784, 0.839);     // #7fc8d6
 
 // A long blade of light through point c, along direction d, width w. The
-// leading edge is sharp, the trailing side falls off slowly, like light
-// through a slot. Returns (halo, core, edge): edge is a thin bright line
-// along the blade, like a reflection on a metal edge.
+// edge that faces the text (left) is sharp, the side toward the edge of the
+// section falls off slowly, like light through a slot. Returns (halo, core,
+// edge): edge is a thin bright line along the blade, like a reflection on a
+// metal edge.
 vec3 band(vec2 q, vec2 d, vec2 c, float w, float t, float seed) {
   vec2 n = vec2(-d.y, d.x);
   vec2 r = q - c;
   float s = dot(r, d);
   float u = dot(r, n);
   // A gentle bend, like a sheet of light over a vaulted ceiling.
-  u += 0.035 * sin(s * 1.9 + t * 0.09 + seed) + 0.012 * sin(s * 4.3 - t * 0.07 + seed * 1.7);
+  u += 0.03 * sin(s * 1.9 + t * 0.09 + seed) + 0.01 * sin(s * 4.3 - t * 0.07 + seed * 1.7);
   float x = u / w;
   float halo = exp(-x * x * mix(1.0, 7.0, step(0.0, x)));
   float core = exp(-x * x * 40.0);
   float edge = exp(-(x + 0.08) * (x + 0.08) * 500.0);
   // Brightness travels along the blade.
-  float travel = 0.3 + 0.7 * smoothstep(0.15, 0.85, noise(vec2(s * 1.4 - t * 0.2, seed * 7.0)));
+  float travel = 0.35 + 0.65 * smoothstep(0.15, 0.85, noise(vec2(s * 1.4 - t * 0.2, seed * 7.0)));
   return vec3(halo, core, edge) * travel;
 }
 
@@ -155,7 +163,6 @@ float luminance(vec3 c) {
 void main() {
   vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uSize;
   float unit = max(uSize.x, 560.0);
-  float span = uSize.x / unit;
   vec2 q = css / unit;
   float t = uTime;
   float seed = uShape.w;
@@ -163,49 +170,54 @@ void main() {
   float xr = css.x / uSize.x;
 
   vec2 d1 = vec2(cos(a), sin(a));
-  vec2 d2 = vec2(cos(a + 0.16), sin(a + 0.16));
-  vec2 d3 = vec2(cos(a - 0.22), sin(a - 0.22));
+  vec2 d2 = vec2(cos(a + 0.12), sin(a + 0.12));
+  vec2 d3 = vec2(cos(a - 0.2), sin(a - 0.2));
 
-  // Anchors drift slowly across the surface.
-  vec2 c1 = vec2((0.74 + uShift + 0.10 * sin(t * 0.045 + seed)) * span, 0.18);
-  vec2 c2 = vec2((0.90 + 0.08 * sin(t * 0.06 + 1.3 + seed)) * span, 0.22);
-  vec2 c3 = vec2((0.56 + uShift + 0.12 * sin(t * 0.037 + 2.6 + seed)) * span, 0.30);
+  // The anchors are planned on the CPU from the layout: the main blade and
+  // its thin companion run through the empty lane beside the text, the
+  // broad one through the empty space above it. They drift within it.
+  vec2 c1 = vec2(uAnchor.x + uAnchor.z * sin(t * 0.045 + seed), uAnchor.y) / unit;
+  vec2 c2 = vec2(uAnchor.x + uAnchor.w + uAnchor.z * 0.8 * sin(t * 0.06 + 1.3 + seed), uAnchor.y) / unit;
+  vec2 c3 = vec2(uUpper.x + uUpper.z * sin(t * 0.037 + 2.6 + seed), uUpper.y) / unit;
 
-  vec3 b1 = band(q, d1, c1, 0.16, t, seed + 0.0);
-  vec3 b2 = band(q, d2, c2, 0.07, t * 1.2, seed + 2.0);
+  vec3 b1 = band(q, d1, c1, 0.15, t, seed + 0.0);
+  vec3 b2 = band(q, d2, c2, 0.06, t * 1.2, seed + 2.0);
   vec3 b3 = band(q, d3, c3, 0.22, t * 0.9, seed + 4.0);
 
   // A broad cool spill from beyond the top right corner.
   vec2 o = (css - vec2(uSize.x * 1.02, -uSize.y * 0.1)) / unit;
   float spill = exp(-dot(o, o) * 2.4);
 
-  // The pointer's own light: a soft pool that mostly shows the grid.
+  // Quiet field: the text blocks, blurred wide (r) for the look and tight
+  // (g) for the contrast ceiling. Computed on the CPU when the layout
+  // changes.
+  vec2 field = texture2D(uField, css / uSize).rg;
+
+  // The pointer's own light: a soft pool that mostly shows the grid, never
+  // behind the text.
   vec2 pd = (css - uPointer.xy) / max(unit, 1100.0);
-  float pl = exp(-dot(pd, pd) * 60.0) * uPointer.z;
+  float pl = exp(-dot(pd, pd) * 60.0) * uPointer.z * (1.0 - field.r);
 
   float mid = b2.x * 0.15 + b1.y * 0.17;
   float A = b1.x * 0.34 + spill * 0.22 + b3.x * 0.14 + mid * 0.5 + pl * 0.09;
   float B = mid * 0.5 + b2.y * 0.12 + (b1.z + b2.z) * 0.12 + pl * 0.05;
-  float grip = b1.y * 0.8 + b2.y + b1.x * 0.35 + b2.x * 0.3 + (b1.z + b2.z) * 0.5 + pl * 1.3;
+  // The grid shows only inside the blades (and under the pointer).
+  float grip = (b1.y * 0.8 + b2.y + b1.x * 0.35 + b2.x * 0.3 + (b1.z + b2.z) * 0.5)
+             * smoothstep(0.2, 0.6, b1.x + b2.x) + pl * 1.3;
 
   // Keep the left side, where the text column is, calmer.
   float side = mix(1.0, smoothstep(-0.05, 0.85, xr), uShape.z);
   float fade = smoothstep(0.0, max(uFade.x, 1.0), css.y)
              * smoothstep(0.0, max(uFade.y, 1.0), uSize.y - css.y + step(uFade.y, 0.5) * 1e4);
-  // The light falls from the top: the lower part, where the small text
-  // usually is, gets less of it.
-  float fall = mix(0.55, 1.0, 1.0 - smoothstep(0.3, 1.0, css.y / uSize.y));
-
-  float dist = 1e5;
-  for (int i = 0; i < ${MAX_QUIET}; i++) {
-    vec4 r = uQuiet[i];
-    dist = min(dist, length(max(max(r.xy - css, css - r.zw), 0.0)));
-  }
-  float hush = 1.0 - smoothstep(0.0, 150.0, dist);
-  float k = side * fade * fall * uShape.y * mix(1.0, uFade.z, hush * hush);
+  // The light falls from the top: below the hero's rule, where the small
+  // text is, it gets less.
+  float fall = mix(1.0, uFall.z, smoothstep(uFall.x, uFall.y, css.y));
+  float hush = smoothstep(0.0, 1.0, field.r);
+  float k = side * fade * fall * uShape.y * mix(1.0, uFade.z, hush);
   A *= k;
   B *= k;
-  grip = min(grip * k, 1.0);
+  // The grid fades out well before the text, never at the ceiling's edge.
+  grip = min(grip * k * (1.0 - hush), 1.0);
 
   // Contrast guard, in two steps. The brightest colour the full-resolution
   // pass can make here (sheen at its peak, grain) stays under a luminance
@@ -214,7 +226,7 @@ void main() {
   // that still stays under the second ceiling. Behind quiet text both are
   // uCap.y, so #93a7ab text keeps 4.5:1; elsewhere the light may reach
   // uCap.x and a grid square 0.28, so large white text keeps 3:1.
-  float near = 1.0 - smoothstep(0.0, 110.0, dist);
+  float near = smoothstep(0.05, 0.93, field.g);
   float cap = mix(uCap.x, uCap.y, near);
   float capGrid = mix(0.28, uCap.y, near);
   vec3 base = ink + 0.7 / 255.0;
@@ -326,6 +338,7 @@ type Programs = {
   texture: WebGLTexture;
   sheen: WebGLTexture;
   fbo: WebGLFramebuffer;
+  field: WebGLTexture;
   u: Record<string, WebGLUniformLocation | null>;
 };
 
@@ -367,7 +380,8 @@ function createPrograms(gl: WebGLRenderingContext): Programs | null {
   const texture = gl.createTexture();
   const sheen = gl.createTexture();
   const fbo = gl.createFramebuffer();
-  if (!light || !composite || !buffer || !texture || !sheen || !fbo) return null;
+  const field = gl.createTexture();
+  if (!light || !composite || !buffer || !texture || !sheen || !fbo || !field) return null;
 
   // One triangle that covers the viewport.
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -394,16 +408,24 @@ function createPrograms(gl: WebGLRenderingContext): Programs | null {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, field);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   gl.activeTexture(gl.TEXTURE0);
 
   const u: Programs["u"] = {};
-  for (const name of ["uRes", "uSize", "uTime", "uPointer", "uQuiet", "uShape", "uFade", "uCap", "uShift"]) {
+  for (const name of ["uRes", "uSize", "uTime", "uPointer", "uField", "uShape", "uFade", "uCap", "uAnchor", "uUpper", "uFall"]) {
     u[`l.${name}`] = gl.getUniformLocation(light, name);
   }
   for (const name of ["uLight", "uSheen", "uCanvas", "uDpr", "uCell", "uOffset", "uDir", "uTime"]) {
     u[`c.${name}`] = gl.getUniformLocation(composite, name);
   }
-  return { light, composite, buffer, texture, sheen, fbo, u };
+  return { light, composite, buffer, texture, sheen, fbo, field, u };
 }
 
 function deletePrograms(gl: WebGLRenderingContext, p: Programs) {
@@ -413,6 +435,50 @@ function deletePrograms(gl: WebGLRenderingContext, p: Programs) {
   gl.deleteTexture(p.texture);
   gl.deleteTexture(p.sheen);
   gl.deleteFramebuffer(p.fbo);
+  gl.deleteTexture(p.field);
+}
+
+// Smooth step of a Gaussian blur across an edge (logistic approximation of
+// the normal CDF).
+const blurStep = (z: number) => 1 / (1 + Math.exp(-1.702 * z));
+
+// One axis of a blurred box, sampled at the centres of the field's cells.
+function blurAxis(out: Float32Array, from: number, to: number, margin: number, blur: number) {
+  for (let i = 0; i < out.length; i++) {
+    const x = (i + 0.5) * FIELD_STEP;
+    out[i] = blurStep((x - from + margin) / blur) * blurStep((to + margin - x) / blur);
+  }
+}
+
+// The quiet field as RGBA bytes: r the wide blur, g the tight one, each the
+// union of the blurred boxes (1 - product of their complements).
+function quietField(rects: number[][], w: number, h: number) {
+  const restWide = new Float32Array(w * h).fill(1);
+  const restTight = new Float32Array(w * h).fill(1);
+  const wx = new Float32Array(w);
+  const wy = new Float32Array(h);
+  const tx = new Float32Array(w);
+  const ty = new Float32Array(h);
+  for (const [x0, y0, x1, y1] of rects) {
+    blurAxis(wx, x0, x1, WIDE.margin, WIDE.blur);
+    blurAxis(wy, y0, y1, WIDE.margin, WIDE.blur);
+    blurAxis(tx, x0, x1, TIGHT.margin, TIGHT.blur);
+    blurAxis(ty, y0, y1, TIGHT.margin, TIGHT.blur);
+    for (let j = 0; j < h; j++) {
+      if (wy[j] < 1e-3 && ty[j] < 1e-3) continue;
+      for (let i = 0; i < w; i++) {
+        const k = j * w + i;
+        restWide[k] *= 1 - wx[i] * wy[j];
+        restTight[k] *= 1 - tx[i] * ty[j];
+      }
+    }
+  }
+  const data = new Uint8Array(w * h * 4);
+  for (let k = 0; k < w * h; k++) {
+    data[k * 4] = Math.round(255 * (1 - restWide[k]));
+    data[k * 4 + 1] = Math.round(255 * (1 - restTight[k]));
+  }
+  return data;
 }
 
 function whenIdle(callback: () => void, timeout: number) {
@@ -439,6 +505,7 @@ function startBackdrop(
   let failed = false;
   let lost = false;
   let lowPower = false;
+  let near = false;
   let visible = false;
   let disposed = false;
 
@@ -453,7 +520,14 @@ function startBackdrop(
   let lightW = 1;
   let lightH = 1;
   let sizeDirty = true;
-  const quiet = new Float32Array(MAX_QUIET * 4);
+
+  // Layout, in CSS px from the top left of the section.
+  let rule = 0;
+  const register = { x: 0, y: 0 };
+  const anchor = [0, 0, 0, 0];
+  const upper = [0, 0, 0];
+  const fall = [0, 0, 1];
+  let field = { w: 1, h: 1, data: new Uint8Array(4) };
 
   // The pointer light rests here until a pointer arrives.
   const pointer = { x: 0, y: 0, amount: 0, clientX: 0, clientY: 0, seen: false, placed: false };
@@ -464,42 +538,91 @@ function startBackdrop(
 
   const smallScreen = () => Math.min(window.innerWidth, window.screen.width || Infinity) < 768;
 
+  // The extent of the text inside an element, which is often much smaller
+  // than the element's own box.
+  function textExtent(element: Element, range: Range, box: DOMRect) {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      left = Math.min(left, r.left);
+      top = Math.min(top, r.top);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    if (left === Infinity) return null;
+    return [left - box.left - 8, top - box.top - 8, right - box.left + 8, bottom - box.top + 8];
+  }
+
   function measure() {
     const box = host.getBoundingClientRect();
     cssW = Math.max(1, Math.round(box.width));
     cssH = Math.max(1, Math.round(box.height));
     const small = smallScreen();
+    // Each canvas pixel covers a whole number of device pixels, so the
+    // hairlines stay crisp on 2.625x and 2.75x phones too.
+    const device = window.devicePixelRatio || 1;
     const cap = lowPower ? 1 : small ? 1.5 : 2;
-    dpr = Math.min(window.devicePixelRatio || 1, cap);
+    dpr = device <= cap ? device : device / Math.ceil(device / cap);
     fps30 = small || lowPower || (navigator.hardwareConcurrency || 8) <= 4;
 
-    // Quiet areas: the extent of the text inside each marked element, which
-    // is often much smaller than the element's own box.
-    quiet.fill(-1e5);
-    const marked = section.querySelectorAll<HTMLElement>("[data-quiet]");
+    // The hero's hairline rule: the grid is registered to it, and the light
+    // falls off below it.
+    const ruleElement = section.querySelector("[data-rule]");
+    const marked = section.querySelectorAll("[data-quiet]");
+    const ruleBox = ruleElement?.getBoundingClientRect();
+    rule = ruleBox ? ruleBox.top - box.top : 0;
+    const frame = ruleBox ?? marked[marked.length - 1]?.getBoundingClientRect();
+    register.x = frame ? frame.left - box.left : 0;
+    register.y = frame ? frame.top - box.top : 0;
+
     const range = document.createRange();
-    for (let i = 0; i < Math.min(marked.length, MAX_QUIET); i++) {
-      let left = Infinity;
-      let top = Infinity;
-      let right = -Infinity;
-      let bottom = -Infinity;
-      const walker = document.createTreeWalker(marked[i], NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.textContent?.trim()) continue;
-        range.selectNodeContents(node);
-        const r = range.getBoundingClientRect();
-        if (!r.width || !r.height) continue;
-        left = Math.min(left, r.left);
-        top = Math.min(top, r.top);
-        right = Math.max(right, r.right);
-        bottom = Math.max(bottom, r.bottom);
+    const rects: number[][] = [];
+    marked.forEach((element) => {
+      const r = textExtent(element, range, box);
+      if (r) rects.push(r);
+    });
+    field = {
+      w: Math.ceil(cssW / FIELD_STEP),
+      h: Math.ceil(cssH / FIELD_STEP),
+      data: new Uint8Array(4)
+    };
+    field.data = quietField(rects, field.w, field.h);
+
+    // Plan the composition. The main blade runs down the empty lane right
+    // of the text that sits below the rule (in the hero) or of the form;
+    // where there is no room for it, it moves up into the space above.
+    let laneLeft = 0;
+    let laneMiddle = cssH * 0.6;
+    for (const [x0, y0, x1, y1] of rects) {
+      if (rule && y1 < rule) continue;
+      if (x1 > laneLeft && x0 > cssW * 0.3) {
+        laneLeft = x1;
+        laneMiddle = (y0 + y1) / 2;
       }
-      if (left === Infinity) continue;
-      quiet[i * 4] = left - box.left - 8;
-      quiet[i * 4 + 1] = top - box.top - 8;
-      quiet[i * 4 + 2] = right - box.left + 8;
-      quiet[i * 4 + 3] = bottom - box.top + 8;
     }
+    const lane = cssW - laneLeft;
+    const room = rule ? rule : cssH * 0.45;
+    // Below the rule the light gets less; where it has no lane beside the
+    // text, it is gone before the text begins.
+    if (rule) fall.splice(0, 3, rule - 80, rule + 340, shape.below);
+    else fall.splice(0, 3, cssH * 0.3, cssH, shape.below);
+    if (laneLeft && lane >= 200) {
+      anchor.splice(0, 4, laneLeft + lane * 0.56, laneMiddle, lane * 0.13, lane * 0.24);
+    } else if (rule) {
+      anchor.splice(0, 4, cssW * 0.8, room * 0.5, cssW * 0.05, cssW * 0.09);
+      fall.splice(0, 3, rule * 0.7, rule + 48, 0.1);
+    } else {
+      anchor.splice(0, 4, cssW - Math.max(lane * 0.45, 40), laneMiddle, Math.min(lane * 0.12, 24), 36);
+    }
+    upper.splice(0, 3, cssW * (rule ? 0.74 : 0.86), room * 0.45, cssW * 0.05);
+
     if (!pointer.placed) {
       pointer.x = cssW * 0.78;
       pointer.y = cssH * 0.4;
@@ -519,21 +642,29 @@ function startBackdrop(
     lightH = Math.max(1, Math.round(cssH * scale));
     g.bindTexture(g.TEXTURE_2D, p.texture);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, lightW, lightH, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+    g.activeTexture(g.TEXTURE2);
+    g.bindTexture(g.TEXTURE_2D, p.field);
+    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, field.w, field.h, 0, g.RGBA, g.UNSIGNED_BYTE, field.data);
+    g.activeTexture(g.TEXTURE0);
 
-    // Grid: 56px squares (40px on phones), centred across the section.
+    // Grid: 56px squares (40px on phones), registered to the layout: a line
+    // lies exactly on the hero's rule and on the left edge of the content.
     const cell = Math.round((cssW < 640 ? 40 : 56) * dpr);
-    const offsetX = (((w - cell) / 2) % cell + cell) % cell;
+    const wrap = (v: number) => ((Math.round(v * dpr) % cell) + cell) % cell;
 
     g.useProgram(p.light);
+    g.uniform1i(p.u["l.uField"], 2);
     g.uniform2f(p.u["l.uRes"], lightW, lightH);
     g.uniform2f(p.u["l.uSize"], cssW, cssH);
     g.uniform4f(p.u["l.uShape"], shape.angle, shape.gain, cssW < 640 ? 0.35 : shape.bias, shape.seed);
-    g.uniform3f(p.u["l.uFade"], shape.fadeTop, shape.fadeBottom, 0.55);
-    g.uniform4fv(p.u["l.uQuiet"], quiet);
+    g.uniform3f(p.u["l.uFade"], shape.fadeTop, shape.fadeBottom, 0.2);
+    g.uniform3f(p.u["l.uFall"], fall[0], fall[1], fall[2]);
     // Ceilings of relative luminance for the light: 0.2 anywhere, 0.036
     // behind quiet text (#93a7ab keeps 4.5:1).
     g.uniform2f(p.u["l.uCap"], 0.2, 0.036);
-    g.uniform1f(p.u["l.uShift"], cssW < 640 ? 0 : shape.shift);
+    g.uniform4f(p.u["l.uAnchor"], anchor[0], anchor[1], anchor[2], anchor[3]);
+    g.uniform3f(p.u["l.uUpper"], upper[0], upper[1], upper[2]);
 
     g.useProgram(p.composite);
     g.uniform1i(p.u["c.uLight"], 0);
@@ -541,7 +672,7 @@ function startBackdrop(
     g.uniform2f(p.u["c.uCanvas"], w, h);
     g.uniform1f(p.u["c.uDpr"], dpr);
     g.uniform1f(p.u["c.uCell"], cell);
-    g.uniform2f(p.u["c.uOffset"], Math.round(offsetX), 0);
+    g.uniform2f(p.u["c.uOffset"], wrap(register.x), wrap(register.y));
     g.uniform2f(p.u["c.uDir"], Math.cos(shape.angle), Math.sin(shape.angle));
   }
 
@@ -587,7 +718,10 @@ function startBackdrop(
     raf = 0;
     if (!running()) return;
     raf = window.requestAnimationFrame(frame);
-    if (fps30 && last && now - last < 1000 / 30 - 3) return;
+    // The light moves slowly: 60 frames a second at most, 30 on small or
+    // modest devices, whatever the display's refresh rate.
+    const minInterval = fps30 ? 1000 / 30 - 3 : 1000 / 60 - 2;
+    if (last && now - last < minInterval) return;
     const dt = last ? Math.min((now - last) / 1000, 0.1) : 1 / 60;
     last = now;
     time += dt;
@@ -672,23 +806,45 @@ function startBackdrop(
 
   // Start once the section is near the screen, after first paint and when
   // the browser has a moment.
-  const observer = new IntersectionObserver(
+  const startObserver = new IntersectionObserver(
     (entries) => {
-      visible = entries[entries.length - 1].isIntersecting;
-      if (visible && !gl && !failed && !cancelStart) {
+      near = entries[entries.length - 1].isIntersecting;
+      if (near && !gl && !failed && !cancelStart) {
         cancelStart = whenIdle(init, 900);
       }
-      schedule();
     },
     { rootMargin: "120px 0px" }
   );
-  observer.observe(host);
+  startObserver.observe(host);
+
+  // Draw only while some of the section is actually on screen: not in the
+  // margin above, and not while all that is left of it is under the opaque
+  // sticky header.
+  let viewObserver: IntersectionObserver | null = null;
+  let headerHeight = -1;
+  function observeView() {
+    const header = document.querySelector(".site-header");
+    const height = header ? Math.round(header.getBoundingClientRect().height) : 0;
+    if (height === headerHeight) return;
+    headerHeight = height;
+    viewObserver?.disconnect();
+    viewObserver = new IntersectionObserver(
+      (entries) => {
+        visible = entries[entries.length - 1].isIntersecting;
+        schedule();
+      },
+      { rootMargin: `-${height}px 0px 0px 0px` }
+    );
+    viewObserver.observe(host);
+  }
+  observeView();
 
   // Size changes (window, fonts, a form message) arrive debounced; until
   // then the canvas simply stretches.
   const resizeObserver = new ResizeObserver(() => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
+      observeView();
       if (!programs) return;
       measure();
       if (!running()) draw();
@@ -737,7 +893,8 @@ function startBackdrop(
     if (readyFrame) window.cancelAnimationFrame(readyFrame);
     window.clearTimeout(resizeTimer);
     window.clearTimeout(settleTimer);
-    observer.disconnect();
+    startObserver.disconnect();
+    viewObserver?.disconnect();
     resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", onVisibility);
     reduceQuery.removeEventListener("change", onMotionPreference);

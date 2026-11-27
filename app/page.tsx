@@ -87,6 +87,7 @@ export default function Home() {
             </h1>
 
             <div
+              data-rule
               className={`${grid} hair enter-rule mt-12 gap-y-14 border-t pt-8 [--hair:theme(colors.rule.dark)] sm:mt-16 sm:pt-10`}
             >
               <div className={`${colLeft} enter-fade`}>

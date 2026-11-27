@@ -248,10 +248,11 @@ html[data-scrolled] .site-header {
 
 /* Light across a grid (components/ink-backdrop.tsx). Behind the content of
    an ink section. Until the canvas has drawn, and wherever WebGL is not
-   available, the same idea in CSS: a still band of light toward the right
-   and the hairline grid showing only inside it. The canvas fades in over it.
-   It cannot see where the text is, so it stays dim enough everywhere for
-   #93a7ab text to keep 4.5:1. */
+   available, the same composition in CSS: the blades of the canvas's first
+   frame, raking down the right side at the same angle, with the hairline
+   grid showing only inside them. When the canvas fades in over it, the light
+   comes alive rather than moves. It cannot see where the text is, so it
+   stays dim enough everywhere for #93a7ab text to keep 4.5:1. */
 .ink-backdrop {
   position: absolute;
   inset: 0;
@@ -259,6 +260,20 @@ html[data-scrolled] .site-header {
   overflow: hidden;
   pointer-events: none;
   contain: strict;
+  --fade: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%);
+  /* The blades: a sharp edge toward the text, a long fall-off toward the
+     right edge, and a thin companion line. */
+  --blades: linear-gradient(
+    72deg,
+    transparent 75%,
+    rgba(15, 105, 124, 0.08) 79.5%,
+    rgba(42, 134, 152, 0.21) 83%,
+    rgba(15, 105, 124, 0.15) 86%,
+    rgba(58, 146, 164, 0.17) 89.5%,
+    rgba(15, 105, 124, 0.08) 93%,
+    transparent 100%
+  );
+  --blades-mask: linear-gradient(72deg, transparent 77%, #000 83%, rgba(0, 0, 0, 0.4) 86.5%, #000 89.5%, transparent 96%);
 }
 
 .ink-backdrop::before,
@@ -266,64 +281,68 @@ html[data-scrolled] .site-header {
   content: "";
   position: absolute;
   inset: 0;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 
 .ink-backdrop::before {
   background:
     var(--spill, linear-gradient(transparent, transparent)),
-    radial-gradient(55% 45% at 102% -4%, rgba(15, 105, 124, 0.16), transparent 72%),
-    linear-gradient(
-      119deg,
-      transparent 45%,
-      rgba(15, 105, 124, 0.06) 55%,
-      rgba(15, 105, 124, 0.16) 64.5%,
-      rgba(42, 134, 152, 0.2) 67%,
-      rgba(15, 105, 124, 0.05) 69.5%,
-      transparent 72%,
-      rgba(15, 105, 124, 0.07) 77%,
-      rgba(58, 146, 164, 0.17) 79.8%,
-      transparent 82%
-    );
+    radial-gradient(40% 55% at 86% 8%, rgba(15, 105, 124, 0.14), rgba(15, 105, 124, 0.07) 30%, rgba(15, 105, 124, 0.025) 55%, rgba(15, 105, 124, 0.006) 75%, transparent),
+    var(--blades);
 }
 
+/* The grid, registered to the left edge of the content like the canvas's
+   (the page container: 1224px centred, 48px / 40px / 20px side padding). */
 .ink-backdrop::after {
   background-image:
     linear-gradient(to right, rgba(127, 200, 214, 0.05) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(127, 200, 214, 0.05) 1px, transparent 1px);
   background-size: 56px 56px;
-  background-position: 50% 0;
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%),
-    linear-gradient(119deg, transparent 57%, #000 66.5%, rgba(0, 0, 0, 0.3) 72%, #000 79.8%, transparent 84%);
+  background-position: max(48px, calc(50% - 612px)) 0;
+  -webkit-mask-image: var(--fade), var(--blades-mask);
   -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%),
-    linear-gradient(119deg, transparent 57%, #000 66.5%, rgba(0, 0, 0, 0.3) 72%, #000 79.8%, transparent 84%);
+  mask-image: var(--fade), var(--blades-mask);
   mask-composite: intersect;
 }
 
 .ink-backdrop[data-variant="contact"] {
-  --fade-top: 40px;
+  --fade-top: 190px;
   --fade-bottom: 120px;
+  /* Only along the right edge, beside the form. */
+  --blades: linear-gradient(
+    80deg,
+    transparent 88%,
+    rgba(15, 105, 124, 0.07) 92%,
+    rgba(42, 134, 152, 0.17) 95.5%,
+    rgba(15, 105, 124, 0.1) 98.5%,
+    transparent 100%
+  );
+  --blades-mask: linear-gradient(80deg, transparent 91%, #000 95.5%, transparent 100%);
 }
 
 /* In the hero only large white type shares the top right corner with the
    light, so it may be brighter there. */
 .ink-backdrop[data-variant="hero"] {
-  --spill: radial-gradient(48% 38% at 100% 0%, rgba(15, 105, 124, 0.3), transparent 75%);
+  --spill: radial-gradient(42% 36% at 100% 0%, rgba(15, 105, 124, 0.26), rgba(15, 105, 124, 0.13) 30%, rgba(15, 105, 124, 0.045) 55%, rgba(15, 105, 124, 0.01) 78%, transparent);
 }
 
-/* The form sits in the light's path here. */
-.ink-backdrop[data-variant="contact"]::before,
-.ink-backdrop[data-variant="contact"]::after {
-  opacity: 0.6;
+@media (max-width: 1023px) {
+  .ink-backdrop::after {
+    background-position: 40px 0;
+  }
 }
 
+/* On phones the light stays in the top right corner, behind the heading,
+   and is gone before the running text begins. */
 @media (max-width: 639px) {
+  .ink-backdrop {
+    --fade: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 140px), #000 200px, transparent 360px);
+  }
+
   .ink-backdrop::after {
     background-size: 40px 40px;
+    background-position: 20px 0;
   }
 }
 
