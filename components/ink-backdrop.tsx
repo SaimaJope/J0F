@@ -53,10 +53,10 @@ type Shape = {
 };
 
 const shapes: Record<InkBackdropVariant, Shape> = {
-  hero: { t0: 34, angle: 1.25, gain: 1, bias: 0.85, fadeTop: 140, fadeBottom: 0, seed: 0, below: 0.55 },
+  hero: { t0: 34, angle: 1.25, gain: 0.75, bias: 0.85, fadeTop: 140, fadeBottom: 0, seed: 0, below: 0.55 },
   // The form fills the right column here, so the light comes in along the
   // right edge and starts well below the white section above.
-  contact: { t0: 61, angle: 1.42, gain: 0.9, bias: 0.7, fadeTop: 190, fadeBottom: 120, seed: 3.7, below: 0.7 }
+  contact: { t0: 61, angle: 1.42, gain: 0.68, bias: 0.7, fadeTop: 190, fadeBottom: 120, seed: 3.7, below: 0.7 }
 };
 
 // Quiet field, CSS px: a wide blur of the text blocks shapes the light, a
@@ -662,7 +662,7 @@ function startBackdrop(
     g.uniform3f(p.u["l.uFall"], fall[0], fall[1], fall[2]);
     // Ceilings of relative luminance for the light: 0.2 anywhere, 0.036
     // behind quiet text (#93a7ab keeps 4.5:1).
-    g.uniform2f(p.u["l.uCap"], 0.2, 0.036);
+    g.uniform2f(p.u["l.uCap"], 0.15, 0.036);
     g.uniform4f(p.u["l.uAnchor"], anchor[0], anchor[1], anchor[2], anchor[3]);
     g.uniform3f(p.u["l.uUpper"], upper[0], upper[1], upper[2]);
 

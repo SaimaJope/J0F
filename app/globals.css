@@ -279,6 +279,8 @@ html[data-scrolled] .site-header {
 .ink-backdrop::before,
 .ink-backdrop::after {
   content: "";
+  /* Matches the canvas's overall strength (gain 0.75). */
+  opacity: 0.75;
   position: absolute;
   inset: 0;
   -webkit-mask-image: var(--fade);
