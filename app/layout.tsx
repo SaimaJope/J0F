@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk } from "next/font/google";
+import { VisitTracker } from "../components/visit-tracker";
 import { company } from "../lib/company";
 import "./globals.css";
 
@@ -51,6 +52,7 @@ export default function RootLayout({
           Siirry sisältöön
         </a>
         {children}
+        <VisitTracker />
       </body>
     </html>
   );
