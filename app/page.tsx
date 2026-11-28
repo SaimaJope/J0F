@@ -82,7 +82,9 @@ export default function Home() {
                 <span>ja kylmätekniikan</span>
               </span>{" "}
               <span className="enter-line [--n:2]">
-                <span>palvelut Leppävirralta</span>
+                <span>
+                  palvelut <span className="whitespace-nowrap">Pohjois-Savossa</span>
+                </span>
               </span>
             </h1>
 
